@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="布鲁伊英语" />
+  <meta name="theme-color" content="#fff8ea" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <title>Keepy Uppy · 布鲁伊 3 岁英语启蒙绘本课</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Single Persistent Audio Element (Unlocked on 1st tap for 100% iPad Safari reliability!) -->
+  <audio id="voice-player" playsinline preload="auto"></audio>
+
+  <main class="app-shell">
+    <!-- Top Storybook Header: Episode Crest + 4-Act Ribbon + Plump SVG Stars + Parent Cloud -->
+    <header class="top-bar">
+      <div class="ep-badge">
+        <span class="ep-icon" aria-hidden="true">
+          <svg width="22" height="24" viewBox="0 0 24 28" fill="none">
+            <ellipse cx="12" cy="11" rx="8.5" ry="10" fill="#EE4B6A" stroke="#9C233D" stroke-width="1.8"/>
+            <ellipse cx="9" cy="7.5" rx="2.2" ry="3.4" transform="rotate(-22 9 7.5)" fill="#FF9FB2" opacity="0.85"/>
+            <path d="M10.2 21L13.8 21L12 23.2Z" fill="#EE4B6A" stroke="#9C233D" stroke-width="1.2"/>
+            <path d="M12 23.2C11.2 25 13 26.2 12.2 27.6" stroke="#9C233D" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="ep-titles">
+          <strong>Keepy Uppy</strong>
+        </div>
+      </div>
+
+      <nav class="act-journey" aria-label="四幕绘本学习流程">
+        <button type="button" class="act-dot" data-journey="1"><span class="act-num">1</span>故事</button>
+        <button type="button" class="act-dot" data-journey="2"><span class="act-num">2</span>跟读</button>
+        <button type="button" class="act-dot" data-journey="3"><span class="act-num">3</span>互动</button>
+        <button type="button" class="act-dot" data-journey="4"><span class="act-num">4</span>勋章</button>
+      </nav>
+
+      <div class="top-right">
+        <div class="stars-box" aria-label="本集 3 颗星星">
+          <span class="star-pip" data-star="0" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3 6.6 19.2l1-6.1-4.4-4.3 6.1-.9L12 2.4z"/></svg>
+          </span>
+          <span class="star-pip" data-star="1" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3 6.6 19.2l1-6.1-4.4-4.3 6.1-.9L12 2.4z"/></svg>
+          </span>
+          <span class="star-pip" data-star="2" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3 6.6 19.2l1-6.1-4.4-4.3 6.1-.9L12 2.4z"/></svg>
+          </span>
+        </div>
+        <button type="button" class="parent-btn" id="btn-parent-open" aria-label="家长选项">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A6 6 0 1 0 7 16h11a4 4 0 0 0 0-8z"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
+          <span>家长</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 16:9 Storybook Broadcast Stage (100% file:// + iPad Safari proof!) -->
+    <section class="stage-frame" id="stage-frame" aria-label="布鲁伊动画舞台">
+      <div class="camera-world" id="camera-world">
+        <!-- Layer 1: Sunlit & Windy Broadcast Backgrounds + Golden Sunset Wash -->
+        <div class="bg-layer" id="bg-layer">
+          <img class="bg-img bg-sunny" src="assets/bg_sunny.jpg" alt="" />
+          <img class="bg-img bg-windy" id="bg-windy" src="assets/bg_windy.jpg" alt="" />
+          <div class="sunset-wash" id="sunset-wash"></div>
+        </div>
+
+        <!-- Layer 2: Volumetric Sunlight Beams & Interactive Window Tree Shimmer -->
+        <div class="sunbeam sunbeam-1" id="sunbeam-1"></div>
+        <div class="sunbeam sunbeam-2" id="sunbeam-2"></div>
+        <button type="button" class="tree-shimmer" id="tree-shimmer" aria-label="Green Tree"></button>
+
+        <!-- Layer 3: 60fps 2D Canvas (Dust Motes, Wind Ribbons, Leaves, Pop Rings & Star Confetti) -->
+        <canvas class="fx-canvas" id="fx-canvas" width="960" height="540"></canvas>
+
+        <!-- Layer 4: Retro Turquoise Fan on Wooden Stool (bottom-anchored) -->
+        <button type="button" class="prop-fan" id="prop-fan" aria-label="打开蓝色风扇 Fan">
+          <span class="target-halo" id="fan-halo"></span>
+          <img id="fan-img" src="assets/sprites/fan_retro.png" alt="Fan" />
+        </button>
+
+        <!-- Layer 5: Unified Foot-Locked Bluey & Bingo (bottom-anchored — IMPOSSIBLE to sink!) -->
+        <div class="actor actor-bluey" id="actor-bluey">
+          <span class="actor-shadow" id="bluey-shadow"></span>
+          <span class="turn-ring" id="bluey-ring"></span>
+          <div class="actor-flip" id="bluey-flip">
+            <img class="actor-img" id="bluey-img" src="assets/sprites/bluey_idle.png" alt="Bluey" />
+          </div>
+        </div>
+
+        <div class="actor actor-bingo" id="actor-bingo">
+          <span class="actor-shadow" id="bingo-shadow"></span>
+          <span class="turn-ring" id="bingo-ring"></span>
+          <div class="actor-flip" id="bingo-flip">
+            <img class="actor-img" id="bingo-img" src="assets/sprites/bingo_idle.png" alt="Bingo" />
+          </div>
+        </div>
+
+        <!-- Layer 6: Interactive Glossy Red / Blue / Yellow Balloons -->
+        <button type="button" class="prop-balloon" id="balloon-red" data-color="red" style="left:51%;top:43%" aria-label="Red Balloon">
+          <span class="target-halo" id="halo-red"></span>
+          <img id="img-red" src="assets/sprites/balloon_red.png" alt="Red Balloon" />
+        </button>
+
+        <button type="button" class="prop-balloon" id="balloon-blue" data-color="blue" style="left:29.4%;top:39%" hidden aria-label="Blue Balloon">
+          <span class="target-halo" id="halo-blue"></span>
+          <img id="img-blue" src="assets/sprites/balloon_blue.png" alt="Blue Balloon" />
+        </button>
+
+        <button type="button" class="prop-balloon" id="balloon-yellow" data-color="yellow" style="left:72.8%;top:40%" hidden aria-label="Yellow Balloon">
+          <span class="target-halo" id="halo-yellow"></span>
+          <img id="img-yellow" src="assets/sprites/balloon_yellow.png" alt="Yellow Balloon" />
+        </button>
+
+        <!-- Act 2 Glowing Phonics Letter Orb (/b/ or /p/) -->
+        <div class="phonics-orb" id="phonics-orb" hidden>p</div>
+
+        <!-- Act 3 Shimmering Translucent Soap Bubbles (p · o · p) -->
+        <div class="pop-bubbles" id="pop-bubbles" hidden>
+          <button type="button" class="soap-bubble" data-bubble="0" style="--b-tint:rgba(255,127,163,0.44);--b-stroke:#f05281">p</button>
+          <button type="button" class="soap-bubble" data-bubble="1" style="--b-tint:rgba(255,213,89,0.44);--b-stroke:#e09a12">o</button>
+          <button type="button" class="soap-bubble" data-bubble="2" style="--b-tint:rgba(123,198,247,0.44);--b-stroke:#3b96db">p</button>
+        </div>
+
+        <!-- Visual-First Animated Pointing Hand Cue (Zero Reading Required for 3yo!) -->
+        <div class="tap-hand" id="tap-hand" hidden aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+            <path d="M27 8c-2.6 0-4.6 2-4.6 4.6v19.2l-3.4-2.8c-2.1-1.7-5.2-1.4-6.9.7-1.6 2-1.4 4.9.5 6.6l11.6 11.4c3.4 3.4 8 5.3 12.8 5.3h2.4c9.2 0 16.6-7.4 16.6-16.6v-8.8c0-2.6-2-4.6-4.6-4.6-1.3 0-2.4.5-3.2 1.3-.6-2-2.4-3.4-4.5-3.4-1.4 0-2.7.6-3.6 1.6-.7-1.8-2.4-3-4.4-3-1.4 0-2.6.6-3.5 1.5V12.6C31.6 10 29.6 8 27 8z" fill="#fffdf8" stroke="#364a66" stroke-width="3.4" stroke-linejoin="round"/>
+            <circle cx="27" cy="11" r="9" stroke="#ffd166" stroke-width="3" opacity="0.85"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Minimal Visual-First HUD Overlay (Zero Long Chinese Text!) -->
+      <div class="hud-layer">
+        <div class="word-pill" id="word-pill" hidden aria-live="polite">
+          <span class="wp-badge" id="wp-badge">b</span>
+          <span class="wp-en" id="wp-en" lang="en">red balloon!</span>
+          <span class="step-dots" id="step-dots" aria-hidden="true"></span>
+        </div>
+
+        <div class="speak-cue" id="speak-cue" hidden>
+          <span class="speak-cue-fill" id="speak-cue-fill"></span>
+          <span class="breath-dot"></span>
+          <span id="speak-cue-text">Bingo</span>
+        </div>
+
+        <!-- Act 2 Ultra-Clean Frosted 7-Bar Rainbow Voice Dock (Icon-First!) -->
+        <div class="mic-dock" id="mic-dock" hidden>
+          <div class="mic-orb" id="mic-orb" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" fill="#ffffff"/>
+              <path d="M5 11.5a7 7 0 0 0 14 0"/>
+              <line x1="12" y1="18.5" x2="12" y2="21.5"/>
+            </svg>
+          </div>
+          <div class="wave-bars" id="wave-bars" aria-hidden="true">
+            <span class="wave-bar" data-wave="0"></span>
+            <span class="wave-bar" data-wave="1"></span>
+            <span class="wave-bar" data-wave="2"></span>
+            <span class="wave-bar" data-wave="3"></span>
+            <span class="wave-bar" data-wave="4"></span>
+            <span class="wave-bar" data-wave="5"></span>
+            <span class="wave-bar" data-wave="6"></span>
+          </div>
+          <span class="mic-status" id="mic-status" hidden></span>
+          <button type="button" class="mic-btn-done" id="btn-child-done" aria-label="读完啦">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff3b0" aria-hidden="true"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3 6.6 19.2l1-6.1-4.4-4.3 6.1-.9L12 2.4z"/></svg>
+            <span>完成</span>
+          </button>
+          <button type="button" class="mic-btn-again" id="btn-replay-turn" aria-label="再听示范" title="再听示范">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          </button>
+        </div>
+
+        <div class="play-banner" id="play-banner" hidden></div>
+      </div>
+
+      <!-- Clean Visual-First Storybook Cover Entrance -->
+      <div class="cover-overlay" id="cover-overlay">
+        <div class="cover-card">
+          <span class="cover-kicker">EP 01 · 红气球飞高高</span>
+          <h1 class="cover-title">Keepy Uppy</h1>
+          <button type="button" class="btn-start" id="btn-start">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4.8c0-1.2 1.3-2 2.4-1.3l11.2 7.2c1 .6 1 2 0 2.6L8.9 20.5c-1.1.7-2.4-.1-2.4-1.3V4.8z"/></svg>
+            <span>开始</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Act 4 Golden Sunset Recap & Red Balloon Sticker Ceremony -->
+      <div class="recap-overlay" id="recap-overlay" hidden>
+        <div class="recap-box">
+          <span class="sticker-ribbon">恭喜集齐 3 颗金星 · 获得「红气球小勋章」！</span>
+          <h2>点一点词卡，再和布鲁伊、宾果一起读一遍吧：</h2>
+          <div class="recap-grid">
+            <button type="button" class="recap-card" data-recap-audio="card_red_balloon" data-recap-fallback="Red balloon!">
+              <span class="rc-badge coral">red</span>
+              <strong>red balloon</strong>
+              <small>红气球</small>
+            </button>
+            <button type="button" class="recap-card" data-recap-audio="bluey_single_b" data-recap-fallback="Bah! Blue! Balloon!">
+              <span class="rc-badge sky">/b/</span>
+              <strong>/b/ → blue·balloon</strong>
+              <small>单音 /b/ 与词组</small>
+            </button>
+            <button type="button" class="recap-card" data-recap-audio="bluey_word_pop" data-recap-fallback="Pah, pop!">
+              <span class="rc-badge berry">/p/</span>
+              <strong>/p/ → pop!</strong>
+              <small>爆破音与单词 pop</small>
+            </button>
+            <button type="button" class="recap-card" data-recap-audio="bluey_up_fan" data-recap-fallback="Up! Down! Fan!">
+              <span class="rc-badge mint">up</span>
+              <strong>up · down · fan</strong>
+              <small>拍上去 · 落下来 · 风扇</small>
+            </button>
+          </div>
+          <div class="recap-actions">
+            <button type="button" class="kid-ctrl gold" id="btn-replay-episode">再看一遍完整故事</button>
+            <button type="button" class="kid-ctrl sky" id="btn-play-again-games">再玩一遍 6 关互动</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Icon-First Tactile Kid Controls (Minimal Text!) -->
+    <footer class="bottom-bar">
+      <div class="ctrl-group">
+        <button type="button" class="kid-ctrl icon-only gold" id="btn-pause" hidden aria-label="暂停或继续" title="暂停/继续">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="2"/><rect x="13.5" y="4" width="4.5" height="16" rx="2"/></svg>
+        </button>
+        <button type="button" class="kid-ctrl icon-only sky" id="btn-replay" hidden aria-label="再听一句" title="再听一句">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>
+        </button>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-rail" aria-label="本集进度">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span class="status-note" id="status-note" hidden></span>
+      </div>
+
+      <div class="ctrl-group">
+        <button type="button" class="kid-ctrl icon-only mint" id="btn-next" hidden aria-label="下一步" title="下一步">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Child-Safe Parent Options Sheet -->
+  <div class="parent-backdrop" id="parent-backdrop" hidden>
+    <div class="parent-modal" role="dialog" aria-label="家长选项">
+      <div class="pm-head">
+        <h3>家长选项 · 节奏、麦克风与 iPad 全屏说明</h3>
+        <button type="button" class="pm-close" id="btn-parent-close">收起</button>
+      </div>
+
+      <div class="pm-section">
+        <strong>1. 语言输入难度（精准适配 3 岁 RAZ aa 阶段）</strong>
+        <div class="pm-row">
+          <button type="button" class="pm-chip active" data-set-level="1">L1 单词 + 动作（推荐当前）</button>
+          <button type="button" class="pm-chip" data-set-level="2">L2 2–3 词短语（进阶）</button>
+        </div>
+      </div>
+
+      <div class="pm-section">
+        <strong>2. 跟读等待与教学节奏（默认真正等宝宝读完！）</strong>
+        <div class="pm-row">
+          <button type="button" class="pm-chip active" data-set-pace="wait">等宝宝读完（推荐 · 声波收音 / 点「我读完啦」）</button>
+          <button type="button" class="pm-chip" data-set-pace="slow">纯看自动慢播（每步自动静候 4.5 秒）</button>
+          <button type="button" class="pm-chip" data-set-pace="manual">全程家长手动翻页</button>
+        </div>
+        <div class="pm-mic-bar">
+          <span id="pm-mic-note">麦克风状态：HTTPS 或本机 localhost 下自动开启实时声波听娃</span>
+          <button type="button" class="pm-chip" id="btn-enable-mic">开启实时麦克风</button>
+        </div>
+      </div>
+
+      <div class="pm-section">
+        <strong>3. 快捷跳转任意一幕</strong>
+        <div class="pm-row">
+          <button type="button" class="pm-chip" data-jump-act="0">封面</button>
+          <button type="button" class="pm-chip" data-jump-act="1">第一幕 · 8 步剧情故事</button>
+          <button type="button" class="pm-chip" data-jump-act="2">第二幕 · 6 步单音拼读跟读</button>
+          <button type="button" class="pm-chip" data-jump-act="3">第三幕 · 6 关剧情互动</button>
+          <button type="button" class="pm-chip" data-jump-act="4">第四幕 · 词卡贴纸</button>
+        </div>
+      </div>
+
+      <div class="pm-section">
+        <strong>4. iPad 使用方式（支持全屏 App 体验 + 离线缓存）</strong>
+        <p class="pm-tip">
+          ① <b>家里 Wi-Fi 直连</b>：在 Mac 上双击文件夹内 <code>启动iPad局域网版.command</code>，iPad Safari 打开终端显示的网址即可。<br />
+          ② <b>iPad 桌面全屏像原生 App 一样用</b>：在 iPad Safari 点右上角「分享」→「添加到主屏幕」，即可零地址栏全屏畅玩并自动缓存离线。<br />
+          ③ <b>iPad 实时麦克风听娃</b>：iPadOS 要求 HTTPS 才开放麦克风，免费部署到 Cloudflare Pages / Vercel 后即可自动实时声波收音。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="lesson-data.js"></script>
+  <script src="engine.js"></script>
+  <script>
+    // Register offline PWA Service Worker cleanly when served over HTTP/HTTPS (never blocks file://)
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
