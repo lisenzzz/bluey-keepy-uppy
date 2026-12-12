@@ -28,6 +28,16 @@ self.addEventListener('activate', event => {
         .map(key => caches.delete(key))
     );
     await self.clients.claim();
+    // A previous cache-first worker may have returned the old page once.
+    // Refresh only explicit 3D entry links during that one migration.
+    if(keys.some(k=>k.startsWith(PREFIX)&&k!==CACHE)){
+      const pages=await self.clients.matchAll({type:'window'});
+      for(const page of pages){
+        if(page.url.startsWith(SCOPE)&&new URL(page.url).searchParams.get('edition')==='3d'){
+          await page.navigate(page.url).catch(()=>{});
+        }
+      }
+    }
   })());
 });
 

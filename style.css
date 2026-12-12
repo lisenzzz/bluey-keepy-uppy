@@ -1097,3 +1097,11 @@ button:focus-visible{outline:4px solid #ef9364;outline-offset:3px}
 .pm-chip:disabled{opacity:.62;cursor:default}
 @media(max-height:480px){.parent-btn{min-height:36px;padding:4px 9px;font-size:12px}.kid-ctrl.icon-only{width:42px;height:42px}.cover-overlay .btn-start{min-height:40px}.mic-dock{padding:4px 8px}.recap-overlay{padding:6px}.recap-box{padding:8px}.recap-grid{grid-template-columns:repeat(4,1fr)}.recap-card{padding:5px 2px}.recap-box h2,.recap-card small{display:none}.recap-actions{margin-top:8px}.sticker-ribbon{margin-bottom:8px}}
 .film-mode .actor{left:var(--track)!important}.on-hold :is(#scene-target,#mic-dock,.tap-hand){pointer-events:none;animation-play-state:paused}.on-hold .mic-dock{visibility:hidden}.on-hold #media-resume{visibility:hidden}
+
+/* One common 3D stage. Original DOM geometry still drives the touch targets. */
+.app-shell:not(.studio-ready) #stage-3d{display:none}
+.studio-ready #stage-3d{display:block!important;pointer-events:none;z-index:1}
+.studio-ready :is(#film-bg,#film-front,.actor,.bg-layer,.sunbeam,.tree-shimmer,.prop-fan img,.prop-balloon img){visibility:hidden}
+.studio-ready:not(.film-mode) .prop-fan{width:12.5%;left:19.8%!important;bottom:37%!important}
+.studio-ready:not(.film-mode) .prop-fan .target-halo{inset:4% -18% 11%}
+.studio-ready:not(.film-mode) .prop-balloon .target-halo{inset:-8% -24% 35%}

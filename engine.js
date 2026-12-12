@@ -1040,10 +1040,41 @@
   const phase = name => { shell.dataset.phase=name; };
   const here = name => shell.dataset.phase===name;
   const valid = token => state.runToken===token;
+  // The live invitation and the matching film share a rig, a camera and a timeline.
+  // No WebGL image fetches. The original 2D cels remain a capability fallback.
+  const stage3D=byId('stage-3d');
+  let stageRig=null, lostRig=false;
+  function enableStudio(){
+    if(!window.Sunny3D||!window.WebGL2RenderingContext)return;
+    try{
+      if(!stage3D.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'}))return;
+      stageRig=Sunny3D.create(stage3D,{width:innerWidth<900?960:1280});
+    }catch{stageRig=null}
+  }
+  stage3D.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();lostRig=true;shell.classList.remove('studio-ready');
+  });
+  stage3D.addEventListener('webglcontextrestored',()=>{
+    lostRig=false;animateStage();
+  });
+  enableStudio();
+  function renderDepth(s){
+    if(!stageRig||lostRig)return false;
+    try{
+      s.live=true;
+      stageRig.render(s);
+      if(!shell.classList.contains('studio-ready'))shell.classList.add('studio-ready');
+      return true;
+    }catch{
+      stageRig=null;shell.classList.remove('studio-ready');return false;
+    }
+  }
   const preloaded = Promise.all(Object.entries(Art.urls).map(([name,path])=>new Promise((resolve,reject)=>{
     const img=images[name]=new Image();
     img.onload=resolve;img.onerror=()=>reject(Error(path));img.src=path;
-  }))).then(()=>{ready=true;paintLive()}).catch(()=>{offerRetry(()=>location.reload(),'重新载入')});
+  }))).then(()=>{ready=true;paintLive()}).catch(()=>{
+    if(!stageRig||lostRig)offerRetry(()=>location.reload(),'重新载入');
+  });
 
   function offerRetry(fn,label='▶'){
     blocked=fn;resumeMedia.textContent=label;resumeMedia.hidden=false;
@@ -1065,10 +1096,11 @@
     P.actor(c,images,who,{...a,x:400,y:856,scale:1,lift:a.lift/a.scale},t);
   }
   function paintLive(){
-    if(!ready||!liveMode()||here('movie'))return;
+    if(!liveMode()){paintFreePlay();return}
+    if(here('movie')||(!ready&&!stageRig))return;
     let s;
     if(here('cover')){
-      s=Art.cover(clock);
+      s=Art.cover(clock);s.cover=true;
     }else{
       const i=state.actStepIndex;
       s=Art.state(i,here('loading')&&handBack===null?0:Art.lengths[i]-1/30);
@@ -1076,7 +1108,7 @@
     }
     s.t+=clock;
     if(here('echo')||here('listen')){
-      if(s.block)s.block[1]-=62*P.clamp(clock/.67);
+      if(s.block)s.block[1]-=62*P.clamp(clock/.8);
       Object.assign(s.A,{pose:role==='bingo'?'across':role==='child'?'you':role==='listen'?'listen':'idle',tilt:0,flip:false});
       Object.assign(s.B,{pose:role==='bluey'?'across':role==='child'?'you':role==='listen'?'listen':'idle',tilt:0,flip:false});
       s.A.dx=.66;s.B.dx=-.66;s.A.dy=s.B.dy=0;
@@ -1098,6 +1130,7 @@
       }
     }
     if(here('reward')||here('loading')&&handBack!==null){
+      if(s.block&&scene().event==='balloon')s.block[1]-=62*(1-P.clamp((clock-handBack)/1.1));
       const u=P.clamp((clock-handBack)/1.24),jump=Math.sin(Math.PI*u);
       if(scene().event==='fan'){
         s.wind=u*1.7;s.bg=u>.52?'windy':'sunny';
@@ -1108,11 +1141,51 @@
         for(const a of [s.A,s.B]){if(u<.82)a.pose='jump';a.lift=jump*43}
       }
     }
+    if(here('echo')&&(role==='bingo'||role==='bluey'))s.speaker=role;
+    if(renderDepth(s)||!ready)return;
+    if(s.cover){
+      rear.clearRect(0,0,1280,720);front.clearRect(0,0,1280,720);
+      for(const [,c] of Object.values(rigs))c.clearRect(0,0,800,870);
+      return;
+    }
     Art.backdrop(rear,images,s);front.clearRect(0,0,1280,720);
     paintPuppet('A',s.A,s.t);paintPuppet('B',s.B,s.t);Art.front(front,images,s);
   }
+  function paintFreePlay(){
+    if(!stageRig||lostRig)return;
+    const scene3=Art.state(3,0);
+    scene3.t=clock;scene3.fan=true;scene3.wind=state.fanOn?1:0;
+    scene3.bg=state.fanOn?'windy':'sunny';
+    const bounds=cameraWorld.getBoundingClientRect();
+    if(!bounds.width)return;
+    const pixelX=1280/bounds.width,pixelY=720/bounds.height;
+    const toys=scene3.bonus={};
+    for(const [colour,{el,img}] of Object.entries(balloons)){
+      if(el.hidden||el.style.opacity==='0')continue;
+      const r=img.getBoundingClientRect();
+      const x=(r.left+r.width*.5-bounds.left)*pixelX;
+      const y=(r.top+r.height*.30-bounds.top)*pixelY;
+      toys[colour]={x:640+(x-640)*.918,y:360+(y-360)*.918-13,
+        size:r.width*pixelX/242,roll:0};
+    }
+    scene3.ball=toys.red||null;
+    for(const [a,el,actor,img,scale] of [[scene3.A,actorBlueyEl,bluey,blueyImg,.582],[scene3.B,actorBingoEl,bingo,bingoImg,.51]]){
+      const r=el.getBoundingClientRect();
+      a.x=(r.left+r.width/2-bounds.left)*pixelX;
+      const goal=toys.red||{x:640,y:290};
+      a.scale=scale;
+      a.pose=actor.stance==='jump'||actor.stance==='cheer'?'jump':actor.stance==='pointing'?'show':'idle';
+      a.flip=actor===bluey&&actor.facing<0;
+      a.walk=gsap.isTweening(el)?.74:0;a.stride=clock*1.9;
+      a.lift=Math.max(0,-Number(gsap.getProperty(img,'y'))*pixelY);
+      a.tilt=-Number(gsap.getProperty(img,'rotation'))*.65;
+      a.dx=P.clamp((goal.x-a.x)/225,-1,1);a.dy=P.clamp((goal.y-410)/158,-1,1);
+      a.mouth=actor.mouth==='closed'?0:.9;a.ooo=actor.mouth==='o'&&actor.phonicsO;
+    }
+    renderDepth(scene3);
+  }
   function liveFrame(now){
-    if(!liveMode()||here('movie')){activeFrame=0;return}
+    if((!liveMode()&&!stageRig)||here('movie')){activeFrame=0;return}
     if(now-lastFrame>=31){
       if(!state.paused){clock+=Math.min(.065,(now-lastFrame)/1000);paintLive()}
       lastFrame=now;
@@ -1155,7 +1228,7 @@
     gsap.set(cameraWorld,{scale:1,xPercent:0,yPercent:0});
     for(const elem of [actorBlueyEl,actorBingoEl])elem.style.removeProperty('left');
     bluey.xPct=34.5;bingo.xPct=66.5;
-    state.stars=0;
+    state.stars=0;clock=0;animateStage();
   }
   // Elapsed-time waits pause along with the media, including mid-demonstration.
   async function rest(sec,token){
@@ -1201,7 +1274,8 @@
     film.onerror=()=>{if(valid(token))offerRetry(retry,'↻ 重试')};
     film.onended=async()=>{
       if(!valid(token))return;
-      await preloaded;if(!valid(token)||!ready)return;
+      if(!stageRig||lostRig)await preloaded;
+      if(!valid(token)||(!ready&&(!stageRig||lostRig)))return;
       clock=0;phase('handoff');animateStage();
       film.classList.remove('playing');
       if(item.event==='end'){finishEpisode();return}
