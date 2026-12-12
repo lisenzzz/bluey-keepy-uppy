@@ -275,5 +275,12 @@ function paint(c,G,S){
   for(const id of ['A','B'])P.actor(c,G,id,S[id],S.t);
   front(c,G,S);c.restore();
 }
-scope.SunnyStage={state,paint,backdrop,front,files,actions,urls,lengths};
+function cover(clock){
+  const s=state(6,0);s.leaf=null;
+  s.ball={x:889+Math.sin(clock*1.3)*10,y:162+9*Math.cos(clock*1.86),size:.89};
+  Object.assign(s.A,{x:674,y:649,scale:1.07,pose:'show',dx:.8,dy:-.9,tilt:-4,mouth:.8});
+  Object.assign(s.B,{x:1080,y:639,scale:.83,pose:'jump',lift:14+14*Math.sin(3.3*clock),lean:2.4});
+  return s;
+}
+scope.SunnyStage={state,cover,paint,backdrop,front,files,actions,urls,lengths};
 })(typeof window==='undefined'?globalThis:window);

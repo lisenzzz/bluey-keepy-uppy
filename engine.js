@@ -1068,10 +1068,7 @@
     if(!ready||!liveMode()||here('movie'))return;
     let s;
     if(here('cover')){
-      s=Art.state(6,0);s.leaf=null;
-      s.ball={x:889+Math.sin(clock*1.3)*10,y:162+9*Math.cos(clock*1.86),size:.89};
-      Object.assign(s.A,{x:674,y:649,scale:1.07,pose:'show',dx:.8,dy:-.9,tilt:-4,mouth:.8});
-      Object.assign(s.B,{x:1080,y:639,scale:.83,pose:'jump',lift:14+14*Math.sin(3.3*clock),lean:2.4});
+      s=Art.cover(clock);
     }else{
       const i=state.actStepIndex;
       s=Art.state(i,here('loading')&&handBack===null?0:Art.lengths[i]-1/30);
@@ -1138,7 +1135,7 @@
   function unloadStage() {
     shell.classList.remove("on-hold");clearAllTimers();loading(true);markRole('');
     if(stepPause){stepPause();stepPause=null}
-    film.onended=film.onplaying=film.onwaiting=film.onerror=null;film.pause();
+    film.onloadedmetadata=film.onended=film.onplaying=film.onwaiting=film.onerror=null;film.pause();
     blocked=null;resumeMedia.hidden=true;state.paused=false;
     handBack=null;wordPill.hidden=speakCue.hidden=playBanner.hidden=target.hidden=recapOverlay.hidden=coverOverlay.hidden=endScene.hidden=true;
     popBubblesGroup.hidden=phonicsOrb.hidden=true;btnNext.hidden=true;
@@ -1212,11 +1209,13 @@
       if(LESSON.targets[item.event])offerTap();
       else startAct2();
     };
-    film.src=url;
+    // Select the media source at play time. The parent may have just
+    // switched from a network response to a fully saved offline film.
     film.onloadedmetadata=()=>{
       if(valid(token)&&offset>0)film.currentTime=Math.min(item.duration-.5,offset);
       film.onloadedmetadata=null;
     };
+    film.src=url;
     attempt();
   }
   function startAct1(index=0){beginMovie(index)}
@@ -1640,15 +1639,17 @@
   }
 
   // ---- Family controls. Episode and chapter bookmarks also work over file:// ----
-  const startFromLink=()=>{
+  const entry=(()=>{
     const requested=Number(params.get('chapter'));
     let idx=Number.isInteger(requested)&&requested>=1&&requested<=4?(requested-1)*2:0;
     const sample=params.get('sample');
     if(sample==='tap')idx=3;
     if(sample==='speak')idx=2;
     if(sample==='fan')idx=4;
-    beginMovie(idx,sample?LESSON.act1Steps[idx].duration-(idx===3?8:9):0);
-  };
+    const preview=['speak','tap','fan'].includes(sample);
+    return {idx, offset:preview?LESSON.act1Steps[idx].duration-(idx===3?8:9):0};
+  })();
+  const startFromLink=()=>beginMovie(entry.idx,entry.offset);
   byId('btn-start').addEventListener('click',startFromLink);
   byId('restart-film').onclick=byId('btn-replay-episode').onclick=()=>startAct1(0);
   byId('btn-play-again-games').onclick=()=>startAct3(0);

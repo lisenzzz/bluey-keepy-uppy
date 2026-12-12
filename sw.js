@@ -107,7 +107,7 @@ async function fetchAndStore(event, key) {
 async function cacheFirst(event) {
   const key = new URL(event.request.url);
   // A version on the entry scripts bypasses the old v3 worker on first open.
-  if (key.search === '?v=film1') key.search = '';
+  if (/^\?v=film[0-9]+$/.test(key.search)) key.search = '';
   const hit = await (await openLesson()).match(key.href);
   return hit || fetchAndStore(event, key.href);
 }

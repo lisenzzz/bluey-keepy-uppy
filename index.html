@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="布鲁伊英语" />
   <meta name="theme-color" content="#c4e9fb" />
+  <link rel="preload" as="image" fetchpriority="high" href="assets/cover.jpg" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="icon" href="assets/icon-192.png" />
@@ -31,6 +32,7 @@
     <section class="stage-frame" id="stage-frame" aria-label="布鲁伊动画舞台">
       <video id="film" playsinline webkit-playsinline preload="metadata" disablepictureinpicture aria-label="红气球飞高高"></video>
       <div class="camera-world" id="camera-world">
+        <img class="movie-art" src="assets/cover.jpg" fetchpriority="high" alt="" />
         <canvas class="movie-art" id="film-bg" width="1280" height="720"></canvas>
         <canvas class="movie-art" id="film-front" width="1280" height="720"></canvas>
         <button type="button" id="scene-target" aria-label="气球" hidden></button>
@@ -281,9 +283,9 @@
 
   <script src="vendor/gsap.min.js"></script>
   <script src="actors.js"></script>
-  <script src="story-stage.js"></script>
+  <script src="story-stage.js?v=film2"></script>
   <script src="lesson-data.js?v=film1"></script>
-  <script src="engine.js?v=film1"></script>
+  <script src="engine.js?v=film2"></script>
   <script>
     // Register offline PWA Service Worker cleanly when served over HTTP/HTTPS (never blocks file://)
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
