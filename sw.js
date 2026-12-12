@@ -21,20 +21,19 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(
-      keys
-        .filter(key => key.startsWith(PREFIX) && key !== CACHE)
-        .map(key => caches.delete(key))
-    );
+    const old = (await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== CACHE);
+    const fromFlatStage = old.length && !(await caches.match(abs('./vendor/studio3d.js'), {cacheName: old[0]}));
+    await Promise.all(old.map(key => caches.delete(key)));
     await self.clients.claim();
     // A previous cache-first worker may have returned the old page once.
     // Refresh only explicit 3D entry links during that one migration.
-    if(keys.some(k=>k.startsWith(PREFIX)&&k!==CACHE)){
+    if(fromFlatStage){
       const pages=await self.clients.matchAll({type:'window'});
       for(const page of pages){
         if(page.url.startsWith(SCOPE)&&new URL(page.url).searchParams.get('edition')==='3d'){
-          await page.navigate(page.url).catch(()=>{});
+          // A navigation needs the new fetch handler, which waits for activation.
+          // Start it here but never hold activate.waitUntil open for the response.
+          void page.navigate(page.url).catch(()=>{});
         }
       }
     }
