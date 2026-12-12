@@ -956,7 +956,7 @@ button:focus-visible{outline:4px solid #ef9364;outline-offset:3px}
   position: absolute; inset: 0; box-sizing: border-box;
   display: flex; align-items: center; justify-content: flex-start;
   padding: 3cqw 5cqw;
-  background: radial-gradient(ellipse 42% 76% at 22.5% 50%, rgba(255, 250, 234, 0.54) 0%, rgba(240, 250, 246, 0.22) 56%, transparent 100%), linear-gradient(90deg, rgba(255, 250, 236, 0.32) 0%, rgba(238, 249, 246, 0.1) 38%, transparent 52%);
+  background: radial-gradient(ellipse 42% 76% at 22.5% 50%, rgba(255, 250, 234, 0.30) 0%, rgba(240, 250, 246, 0.10) 56%, transparent 100%), linear-gradient(90deg, rgba(255, 250, 236, 0.13) 0%, rgba(238, 249, 246, 0.04) 38%, transparent 52%);
   pointer-events: auto; -webkit-text-size-adjust: 100%;
 }
 .cover-overlay .cover-card {

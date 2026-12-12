@@ -1048,7 +1048,11 @@
     if(!window.Sunny3D||!window.WebGL2RenderingContext)return;
     try{
       if(!stage3D.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'}))return;
-      stageRig=Sunny3D.create(stage3D,{width:innerWidth<900?960:1280});
+      // Keep the interaction frame sharp across Retina, desktop and compact displays.
+      // Coordinates stay in the original 1280 x 720 space used by the touch overlay.
+      const display=Math.min(innerWidth,innerHeight*16/9)*Math.min(devicePixelRatio||1,2);
+      const width=display>1650?1920:display>1300?1600:display>960?1280:960;
+      stageRig=Sunny3D.create(stage3D,{width});
     }catch{stageRig=null}
   }
   stage3D.addEventListener('webglcontextlost',event=>{
@@ -1253,7 +1257,8 @@
     const token=state.runToken, item=LESSON.act1Steps[i];
     state.act=1;phase('loading');btnPause.hidden=false;btnReplay.hidden=true;
     film.classList.remove('playing');loading();animateStage();
-    const url='video/'+item.id+'.mp4';
+    // A fresh URL keeps Safari from reusing a 720p byte range from the old movie.
+    const url='video/'+item.id+'.mp4'+(location.protocol==='file:'?'':'?v=film4');
     // play() is issued synchronously on the initial tap, never from canplay.
     const retry=()=>{if(valid(token)) beginMovie(i,offset)};
     const attempt=()=>{
@@ -1805,6 +1810,7 @@
     });
     navigator.serviceWorker.addEventListener('message',e=>{
       const m=e.data||{};
+      if(m.bytes)byId('save-size').textContent='约 '+Math.ceil(m.bytes/1000000)+' MB';
       if(m.type==='ready'||(m.type==='availability'&&m.ready)){
         received=true;download.disabled=true;message.textContent='全片已保存，可以离线观看';download.textContent='已保存';
       }else if(m.type==='progress'&&!received)message.textContent='已保存 '+m.count+' / '+m.total+' 段';

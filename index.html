@@ -7,12 +7,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="布鲁伊英语" />
   <meta name="theme-color" content="#c4e9fb" />
-  <link rel="preload" as="image" fetchpriority="high" href="assets/cover.jpg?v=film3" />
+  <link rel="preload" as="image" fetchpriority="high" href="assets/cover.jpg?v=film4" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="icon" href="assets/icon-192.png" />
   <title>Keepy Uppy · 红气球飞高高</title>
-  <link rel="stylesheet" href="style.css?v=film3" />
+  <link rel="stylesheet" href="style.css?v=film4" />
 </head>
 <body>
   <!-- Single Persistent Audio Element (Unlocked on 1st tap for Safari playback) -->
@@ -32,7 +32,7 @@
     <section class="stage-frame" id="stage-frame" aria-label="布鲁伊动画舞台">
       <video id="film" playsinline webkit-playsinline preload="metadata" disablepictureinpicture aria-label="红气球飞高高"></video>
       <div class="camera-world" id="camera-world">
-        <img class="movie-art" src="assets/cover.jpg?v=film3" fetchpriority="high" alt="" />
+        <img class="movie-art" src="assets/cover.jpg?v=film4" fetchpriority="high" alt="" />
         <canvas class="movie-art" id="film-bg" width="1280" height="720"></canvas>
         <canvas class="movie-art" id="stage-3d" aria-hidden="true" width="1280" height="720"></canvas>
         <canvas class="movie-art" id="film-front" width="1280" height="720"></canvas>
@@ -276,7 +276,7 @@
       </div>
       <div class="pm-section">
         <strong>在 iPad 上看</strong>
-        <p class="pm-tip">用 Safari 打开个人 GitHub Pages 网址，点分享，再选「添加到主屏幕」。在常用的打开方式下保存全片（约 68 MB），看到已保存后即可断网重看。直接打开本地文件时，视频和素材需保留在原文件夹中。</p>
+        <p class="pm-tip">用 Safari 打开个人 GitHub Pages 网址，点分享，再选「添加到主屏幕」。在常用的打开方式下保存全片（<span id="save-size">高清</span>），看到已保存后即可断网重看。直接打开本地文件时，视频和素材需保留在原文件夹中。</p>
         <div class="pm-row"><button id="download-episode" class="pm-chip" type="button" disabled>保存全片</button><span id="download-state" role="status"></span></div>
       </div>
     </div>
@@ -286,8 +286,8 @@
   <script src="actors.js"></script>
   <script src="story-stage.js?v=film2"></script>
   <script src="lesson-data.js?v=film1"></script>
-  <script src="vendor/studio3d.js"></script>
-  <script src="engine.js?v=film3"></script>
+  <script src="vendor/studio3d.js?v=film4"></script>
+  <script src="engine.js?v=film4"></script>
   <script>
     // Register offline PWA Service Worker cleanly when served over HTTP/HTTPS (never blocks file://)
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

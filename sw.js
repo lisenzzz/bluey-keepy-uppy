@@ -27,10 +27,11 @@ self.addEventListener('activate', event => {
     await self.clients.claim();
     // A previous cache-first worker may have returned the old page once.
     // Refresh only explicit 3D entry links during that one migration.
-    if(fromFlatStage){
+    if(old.length){
       const pages=await self.clients.matchAll({type:'window'});
       for(const page of pages){
-        if(page.url.startsWith(SCOPE)&&new URL(page.url).searchParams.get('edition')==='3d'){
+        const entry=new URL(page.url).searchParams.get('edition');
+        if(page.url.startsWith(SCOPE)&&(entry==='hd'||(entry==='3d'&&fromFlatStage))){
           // A navigation needs the new fetch handler, which waits for activation.
           // Start it here but never hold activate.waitUntil open for the response.
           void page.navigate(page.url).catch(()=>{});
@@ -95,7 +96,7 @@ self.addEventListener('message', event => {
     event.waitUntil(save(event.source));
   } else if (type === 'check') {
     event.waitUntil(
-      isReady().then(ready => event.source?.postMessage({ type: 'availability', ready }))
+      isReady().then(ready => event.source?.postMessage({ type: 'availability', ready, bytes: self.TOTAL_BYTES }))
     );
   }
 });
@@ -113,12 +114,18 @@ async function fetchAndStore(event, key) {
   return res;
 }
 
-async function cacheFirst(event) {
-  const key = new URL(event.request.url);
-  // A version on the entry scripts bypasses the old v3 worker on first open.
+// The browser requests a fresh media URL after upgrades. Full downloads,
+// ordinary fetches and iPad byte ranges share the same offline cache entry.
+function cacheKey(request) {
+  const key = new URL(request.url);
   if (/^\?v=film[0-9]+$/.test(key.search)) key.search = '';
-  const hit = await (await openLesson()).match(key.href);
-  return hit || fetchAndStore(event, key.href);
+  return key.href;
+}
+
+async function cacheFirst(event) {
+  const key = cacheKey(event.request);
+  const hit = await (await openLesson()).match(key);
+  return hit || fetchAndStore(event, key);
 }
 
 async function navigate(event) {
@@ -173,7 +180,7 @@ async function partial(res, header) {
 }
 
 async function ranged(request) {
-  const hit = await (await openLesson()).match(request.url);
+  const hit = await (await openLesson()).match(cacheKey(request));
   if (!hit || hit.status !== 200) return fetch(request); // partial content is never stored
   return partial(hit, request.headers.get('Range'));
 }
