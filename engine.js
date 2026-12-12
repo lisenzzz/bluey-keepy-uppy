@@ -645,6 +645,7 @@
     walkTo(targetPct, duration = 0.85, endFace = null) {
       const dir = targetPct >= this.xPct ? 1 : -1;
       const dist = Math.abs(targetPct - this.xPct);
+      planWalk(this,targetPct,duration,endFace);
       this.xPct = targetPct;
       if (previewMode || dist < 0.8) {
         gsap.set(actorBlueyEl, { left: `${targetPct}%` });
@@ -699,6 +700,7 @@
       return tl;
     },
     jump(px = 78, onApex) {
+      planHop(this,px,.39);
       const prevStance = this.stance === "jump" ? "relaxed" : this.stance;
       const tl = gsap.timeline();
       tl.to(blueyImg, { y: 3, duration: 0.11, ease: "power2.in" })
@@ -716,6 +718,7 @@
       return tl;
     },
     cheer() {
+      planHop(this,42,.39);
       this.setStance("jump");
       return gsap.to(blueyImg, {
         y: -28, duration: 0.24, yoyo: true, repeat: 3, ease: "sine.inOut",
@@ -769,6 +772,7 @@
     },
     walkTo(targetPct, duration = 0.7) {
       const dist = Math.abs(targetPct - this.xPct);
+      planWalk(this,targetPct,duration,-1);
       this.xPct = targetPct;
       if (previewMode || dist < 0.8) {
         gsap.set(actorBingoEl, { left: `${targetPct}%` });
@@ -786,6 +790,7 @@
       return tl;
     },
     cheer() {
+      planHop(this,33,.54);
       this.setStance("cheer");
       return gsap.to(bingoImg, {
         y: -24, duration: 0.22, yoyo: true, repeat: 3, ease: "sine.inOut",
@@ -1015,6 +1020,7 @@
     gsap.killTweensOf(actorBlueyEl, "left");
     gsap.killTweensOf(actorBingoEl, "left");
     bluey.resetTransform(true);
+    for(const actor of [bluey,bingo]) actor.hop=actor.travel=null;
     gsap.set(bingoImg, { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 });
   }
 
@@ -1121,15 +1127,25 @@
         s.A.tilt=role==='listen'?5.3:0;s.B.tilt=-s.A.tilt;
       }
       if(s.leaf)s.leaf=[639,373+8*Math.sin(clock*2)];
-      if(s.ball?.size>0&&s.n!==6){s.ball.size=.55;s.ball.y=239+5*Math.cos(clock*2)}
+      if(s.ball?.size>0&&s.n!==6){
+        const ease=.5-.5*Math.cos(Math.PI*P.clamp(clock/.86));
+        s.ball.size+=(.55-s.ball.size)*ease;
+        s.ball.y+=(239+5*Math.cos(clock*2)-s.ball.y)*ease;
+      }
     }
     if(AudioEngine.speaking && !state.paused){
       const time=voicePlayer.currentTime;
       const sound=voiceMark.includes('single');
-      const v=sound?(time>.097&&time<.24?.64:0):(.45+.54*Math.sin(time*24.6));
+      const curve=window.Sunny3D?.voices?.[voiceMark];
+      const v=curve?Art.enunciate(curve,time*30+.3):sound?(time>.097&&time<.24?.64:0):.46;
+      const round=/_(blue|balloon|word_pop|single_p|you)$/.test(voiceMark);
       for(const id of ['A','B']){
         if(AudioEngine.activeSpeaker==='both'||AudioEngine.activeSpeaker===(id==='A'?'bluey':'bingo')){
-          const a=s[id];a.mouth=v;a.ooo=sound&&voiceMark.endsWith('_p');a.tilt+=Math.sin(time*6)*2;
+          const a=s[id];
+          a.mouth=v;
+          a.round=round?Math.min(1,v*1.76)*.75:0;
+          a.emphasis=v*.66;
+          a.nod=.43*Math.sin(Math.min(1,time/.57)*Math.PI);
         }
       }
     }
@@ -1142,7 +1158,21 @@
       }else if(LESSON.targets[scene().event]){
         if(s.ball)s.ball.squish=jump*(1-u);
       }else{
-        for(const a of [s.A,s.B]){if(u<.82)a.pose='jump';a.lift=jump*43}
+        // Ease the listening prop back to its film mark while the two celebrate.
+        const hold=.5+.5*Math.cos(Math.PI*P.clamp((clock-handBack)/1.05));
+        if(s.ball?.size>0&&s.n!==6){
+          s.ball.size+=(.55-s.ball.size)*hold;
+          s.ball.y+=(239+5*Math.cos(clock*2)-s.ball.y)*hold;
+        }
+        if(s.leaf){
+          s.leaf[0]+=(639-s.leaf[0])*hold;
+          s.leaf[1]+=(373+8*Math.sin(clock*2)-s.leaf[1])*hold;
+        }
+        for(const a of [s.A,s.B]){
+          const beat=clock-handBack-(a===s.A?0:.13);
+          // Keep the landing compression and recovery, even after the feet touch down.
+          Art.leap(a,beat,.58,a===s.A?53:41);
+        }
       }
     }
     if(here('echo')&&(role==='bingo'||role==='bluey'))s.speaker=role;
@@ -1154,6 +1184,23 @@
     }
     Art.backdrop(rear,images,s);front.clearRect(0,0,1280,720);
     paintPuppet('A',s.A,s.t);paintPuppet('B',s.B,s.t);Art.front(front,images,s);
+  }
+  // Extra games keep their existing touch targets and sprite fallback. For
+  // the 3D stage only, reuse the filmed gait and stop before the takeoff.
+  function planWalk(actor,target,duration,face){
+    const heading=(face??actor.facing??-1)*.54;
+    const start=actor.mark||[actor.xPct*12.8,(actor.facing??-1)*.54];
+    const x=target*12.8;
+    const count=Math.max(2,1+Math.ceil(Math.abs(start[0]-x)/44));
+    const secs=previewMode?0:Math.max(duration,Math.min(.84,.138*count));
+    const move=Math.abs(start[0]-x)>.2||Math.abs(start[1]-heading)>.01;
+    actor.travel=move&&secs?{track:[start,[0,secs,x,heading,count]],at:clock,end:clock+secs}:null;
+    actor.mark=[x,heading];
+    actor.hop=null;
+  }
+  function planHop(actor,height,delay){
+    const ground=actor.travel?.end??clock;
+    actor.hop={height,at:Math.max(clock+delay,ground+.292*Math.sqrt(height/80)+.015)};
   }
   function paintFreePlay(){
     if(!stageRig||lostRig)return;
@@ -1173,18 +1220,43 @@
         size:r.width*pixelX/242,roll:0};
     }
     scene3.ball=toys.red||null;
-    for(const [a,el,actor,img,scale] of [[scene3.A,actorBlueyEl,bluey,blueyImg,.582],[scene3.B,actorBingoEl,bingo,bingoImg,.51]]){
-      const r=el.getBoundingClientRect();
-      a.x=(r.left+r.width/2-bounds.left)*pixelX;
+    if(scene3.ball&&state.act3Task===1){
+      // Keep the tap target over the ball when it shares the paw's depth.
+      scene3.ball.x=640+(scene3.ball.x-640)*.97/.918;
+      scene3.ball.depth=68;
+      const radius=.114*1280/242;
+      scene3.ball.squish=P.clamp((scene3.ball.size/radius-1)/.19,-.38,1);
+      scene3.ball.size=radius;
+      bluey.lastBall={x:scene3.ball.x,y:scene3.ball.y};
+    }
+    for(const [a,actor,img,scale] of [[scene3.A,bluey,blueyImg,.582],[scene3.B,bingo,bingoImg,.51]]){
+      const little=actor===bingo;
       const goal=toys.red||{x:640,y:290};
-      a.scale=scale;
-      a.pose=actor.stance==='jump'||actor.stance==='cheer'?'jump':actor.stance==='pointing'?'show':'idle';
-      a.flip=actor===bluey&&actor.facing<0;
-      a.walk=gsap.isTweening(el)?.74:0;a.stride=clock*1.9;
-      a.lift=Math.max(0,-Number(gsap.getProperty(img,'y'))*pixelY);
-      a.tilt=-Number(gsap.getProperty(img,'rotation'))*.65;
-      a.dx=P.clamp((goal.x-a.x)/225,-1,1);a.dy=P.clamp((goal.y-410)/158,-1,1);
-      a.mouth=actor.mouth==='closed'?0:.9;a.ooo=actor.mouth==='o'&&actor.phonicsO;
+      const mark=actor.mark||[actor.xPct*12.8,little?-.54:.54];
+      const travel=actor.travel;
+      const path=Art.footwork(travel?.track||[mark],travel?clock-travel.at:0,scale/.9*(little?.981:1));
+      Object.assign(a,path,{scale});
+      actor.mark=[a.x,a.heading];
+      a.flip=little?a.heading>0:a.heading<0;
+      a.pose=actor.stance==='pointing'?'show':'idle';
+      if(actor.hop){
+        Art.leap(a,clock,actor.hop.at,actor.hop.height);
+        const delta=clock-actor.hop.at;
+        if(actor.hop.target&&Math.abs(delta)<.74){
+          a.strike={...actor.hop.target,delta};
+          a.attention=1;
+        }
+      }
+      else if(previewMode&&(actor.stance==='jump'||actor.stance==='cheer'))a.pose='jump';
+      // The sprite walk has its own vertical bob and rocking. Never apply
+      // that transform on top of the physical leg motion.
+      a.tilt=a.walk?0:-Number(gsap.getProperty(img,'rotation'))*.65;
+      a.dx=P.clamp((goal.x-a.x)*(a.flip?-1:1)/225,-1,1);
+      a.dy=P.clamp((goal.y-410+a.lift)/158,-1,1);
+      const speaking=AudioEngine.speaking&&[little?'bingo':'bluey','both'].includes(AudioEngine.activeSpeaker);
+      const curve=speaking&&window.Sunny3D?.voices?.[state.lastAudioKey];
+      a.mouth=curve?Art.enunciate(curve,voicePlayer.currentTime*30+.3):actor.mouth==='closed'?0:.9;
+      a.ooo=actor.mouth==='o'&&actor.phonicsO;
     }
     renderDepth(scene3);
   }
@@ -1238,6 +1310,7 @@
     gsap.set(cameraWorld,{scale:1,xPercent:0,yPercent:0});
     for(const elem of [actorBlueyEl,actorBingoEl])elem.style.removeProperty('left');
     bluey.xPct=34.5;bingo.xPct=66.5;
+    bluey.mark=bingo.mark=null;
     state.stars=0;clock=0;animateStage();
   }
   // Elapsed-time waits pause along with the media, including mid-demonstration.
@@ -1265,7 +1338,7 @@
     state.act=1;phase('loading');btnPause.hidden=false;btnReplay.hidden=true;
     film.classList.remove('playing');loading();animateStage();
     // A fresh URL keeps Safari from reusing a 720p byte range from the old movie.
-    const url='video/'+item.id+'.mp4'+(location.protocol==='file:'?'':'?v=film5');
+    const url='video/'+item.id+'.mp4'+(location.protocol==='file:'?'':'?v=film6');
     // play() is issued synchronously on the initial tap, never from canplay.
     const retry=()=>{if(valid(token)) beginMovie(i,offset)};
     const attempt=()=>{
@@ -1407,6 +1480,7 @@
     state.act = 3;
     state.act3Task = taskIndex;
     state.upTaps = 0;
+    state.queuedHits=0;state.tapping=false;
     state.pumpTaps = 0;
     state.redTargetX = 51;
     poppedSet.clear();
@@ -1517,6 +1591,42 @@
     }
   }
 
+  function playBounce(token){
+    if(token!==state.runToken||!state.queuedHits)return;
+    state.tapping=true;
+    setHalo(balloons.red.halo,false);
+    state.queuedHits--;
+    const nextX=[44,57,51][state.upTaps++];
+    const remain=3-state.upTaps;
+    const runX=stageRig&&!lostRig?50+(state.redTargetX-50)*.97-13.8:state.redTargetX-4;
+    bluey.walkTo(runX,.34,1);
+    setWordPill("up",`<span class="hl">Up!</span> Up! Red balloon!`,remain?`真棒！再拍 ${remain} 下把它拍高高！`:"拍得好高呀！气球没落地！",1,6);
+    sayLine("act3_up_cheer","Up! Up! Red balloon!");
+    const afterFlight=()=>{
+      if(token!==state.runToken)return;
+      state.tapping=false;
+      if(!remain){
+        earnStar(2);
+        state.stepTimer=setTimeout(()=>{if(token===state.runToken)startAct3(2)},350);
+      }else if(state.queuedHits)playBounce(token);
+      else setHalo(balloons.red.halo,true);
+    };
+    setTimeout(()=>{
+      if(token!==state.runToken)return;
+      bluey.jump(82,()=>{
+        if(token!==state.runToken)return;
+        AudioEngine.boingSfx();
+        squishBalloon(balloons.red);
+        spawnConfetti(state.redTargetX,30,16);
+        state.redTargetX=nextX;
+        gsap.timeline({onComplete:afterFlight})
+          .to(balloons.red.el,{left:nextX+'%',top:'30%',duration:.5,ease:'power2.out'})
+          .to(balloons.red.el,{top:'48%',duration:1.05,ease:'sine.inOut'});
+      });
+      bluey.hop.target=bluey.lastBall;
+    },Math.max(300,1000*((bluey.travel?.end??clock)-clock-.04)));
+  }
+
   Object.entries(balloons).forEach(([colorKey, b]) => {
     b.el.addEventListener("click", () => {
       if (state.act !== 3) return;
@@ -1553,31 +1663,11 @@
       }
 
       if (state.act3Task === 1 && colorKey === "red") {
-        state.upTaps += 1;
-        // Balloon drifts playfully across left / center / right so Bluey really chases & leaps underneath it!
-        const nextPositions = [44, 57, 51];
-        const nextX = nextPositions[(state.upTaps - 1) % nextPositions.length];
-        const runX = Math.max(30, Math.min(56, state.redTargetX - 4));
-        bluey.walkTo(runX, 0.34, 1);
-        setTimeout(() => {
-          if (token !== state.runToken) return;
-          bluey.jump(82, () => {
-            AudioEngine.boingSfx();
-            squishBalloon(balloons.red);
-            spawnConfetti(state.redTargetX, 30, 16);
-            state.redTargetX = nextX;
-            gsap.to(balloons.red.el, {
-              left: `${nextX}%`, top: "19%", duration: 0.5, ease: "power2.out",
-              onComplete: () => gsap.to(balloons.red.el, { top: "48%", duration: 1.05, ease: "sine.inOut" }),
-            });
-          });
-        }, 300);
-        const remain = 3 - state.upTaps;
-        setWordPill("up", `<span class="hl">Up!</span> Up! Red balloon!`, remain <= 0 ? "拍得好高呀！气球没落地！" : `真棒！再拍 ${remain} 下把它拍高高！`, 1, 6);
-        sayLine("act3_up_cheer", "Up! Up! Red balloon!");
-        if (state.upTaps >= 3) {
-          earnStar(2);
-          state.stepTimer = setTimeout(() => { if (token === state.runToken) startAct3(2); }, 2300);
+        // A second quick tap belongs to the next bounce. Never start
+        // another run or kick the balloon away during a landing.
+        if(state.upTaps+state.queuedHits<3){
+          state.queuedHits++;
+          if(!state.tapping)playBounce(token);
         }
         return;
       }
