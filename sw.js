@@ -31,7 +31,7 @@ self.addEventListener('activate', event => {
       const pages=await self.clients.matchAll({type:'window'});
       for(const page of pages){
         const entry=new URL(page.url).searchParams.get('edition');
-        if(page.url.startsWith(SCOPE)&&(entry==='hd'||(entry==='3d'&&fromFlatStage))){
+        if(page.url.startsWith(SCOPE)&&(entry==='cinema'||entry==='hd'||(entry==='3d'&&fromFlatStage))){
           // A navigation needs the new fetch handler, which waits for activation.
           // Start it here but never hold activate.waitUntil open for the response.
           void page.navigate(page.url).catch(()=>{});

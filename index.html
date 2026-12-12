@@ -7,12 +7,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="布鲁伊英语" />
   <meta name="theme-color" content="#c4e9fb" />
-  <link rel="preload" as="image" fetchpriority="high" href="assets/cover.jpg?v=film4" />
+  <link rel="preload" as="image" fetchpriority="high" href="assets/cover.jpg?v=film5" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="icon" href="assets/icon-192.png" />
   <title>Keepy Uppy · 红气球飞高高</title>
-  <link rel="stylesheet" href="style.css?v=film4" />
+  <link rel="stylesheet" href="style.css?v=film5" />
 </head>
 <body>
   <!-- Single Persistent Audio Element (Unlocked on 1st tap for Safari playback) -->
@@ -32,7 +32,7 @@
     <section class="stage-frame" id="stage-frame" aria-label="布鲁伊动画舞台">
       <video id="film" playsinline webkit-playsinline preload="metadata" disablepictureinpicture aria-label="红气球飞高高"></video>
       <div class="camera-world" id="camera-world">
-        <img class="movie-art" src="assets/cover.jpg?v=film4" fetchpriority="high" alt="" />
+        <img class="movie-art" src="assets/cover.jpg?v=film5" fetchpriority="high" alt="" />
         <canvas class="movie-art" id="film-bg" width="1280" height="720"></canvas>
         <canvas class="movie-art" id="stage-3d" aria-hidden="true" width="1280" height="720"></canvas>
         <canvas class="movie-art" id="film-front" width="1280" height="720"></canvas>
@@ -160,8 +160,8 @@
       <!-- Clean Visual-First Storybook Cover Entrance -->
       <div class="cover-overlay" id="cover-overlay">
         <div class="cover-card">
-          <span class="cover-kicker">EP 01 · 红气球飞高高</span>
-          <h1 class="cover-title" lang="en">Keepy<br /><span>Uppy!</span></h1>
+          <span class="cover-kicker">红气球飞高高</span>
+          <h1 class="cover-title" lang="en"><img src="assets/title.svg" width="492" height="326" alt="Keepy Uppy!" /></h1>
           <button type="button" class="btn-start" id="btn-start">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4.8c0-1.2 1.3-2 2.4-1.3l11.2 7.2c1 .6 1 2 0 2.6L8.9 20.5c-1.1.7-2.4-.1-2.4-1.3V4.8z"/></svg>
             <span>开始</span>
@@ -286,8 +286,8 @@
   <script src="actors.js"></script>
   <script src="story-stage.js?v=film2"></script>
   <script src="lesson-data.js?v=film1"></script>
-  <script src="vendor/studio3d.js?v=film4"></script>
-  <script src="engine.js?v=film4"></script>
+  <script src="vendor/studio3d.js?v=film5"></script>
+  <script src="engine.js?v=film5"></script>
   <script>
     // Register offline PWA Service Worker cleanly when served over HTTP/HTTPS (never blocks file://)
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

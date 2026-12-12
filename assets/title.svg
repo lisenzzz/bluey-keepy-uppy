@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 492 326" role="img">
+  <title>Keepy Uppy!</title>
+  <defs>
+    <linearGradient id="milk" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".64" stop-color="#fffdef"/><stop offset="1" stop-color="#ffebbf"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".13" y2="1">
+      <stop stop-color="#fff8a8"/><stop offset=".27" stop-color="#ffe450"/>
+      <stop offset=".75" stop-color="#ffbd20"/><stop offset="1" stop-color="#ff9319"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".05" y2="1">
+      <stop stop-color="#2e8eb4"/><stop offset=".5" stop-color="#146193"/><stop offset="1" stop-color="#263b72"/>
+    </linearGradient>
+    <path id="k" d="M5 17C5 -3 38 -6 38 16V41L66 7C79 -7 104 10 89 28L66 54L93 85C107 104 81 120 68 106L45 76L38 83V96C38 117 5 117 5 96Z"/>
+    <path id="e" d="M78 65Q78 76 68 76H31C34 85 46 87 59 81C72 75 83 91 69 101C59 108 50 110 40 110C17 110 1 94 1 69C1 45 18 28 41 28C65 28 78 43 78 65ZM30 59H52C51 46 32 45 30 59Z"/>
+    <path id="p" d="M3 44C3 27 23 23 30 36C41 25 57 25 69 33C89 46 90 86 69 101Q51 113 32 102V119C32 139 3 140 3 119ZM31 68C31 89 55 89 55 68C55 47 31 47 31 68Z"/>
+    <path id="y" d="M4 49C-3 29 24 19 32 39L43 71L54 39C61 19 90 29 82 49L56 111Q44 138 19 133C-1 129 3 106 18 107Q32 108 28 99Z"/>
+    <path id="u" d="M3 17C3 -4 37 -5 37 17V63C37 84 64 84 64 63V17C64 -4 97 -5 97 17V65C97 127 3 127 3 65Z"/>
+    <path id="bang" d="M4 23C2 -3 46 -5 44 23L39 60C37 78 11 78 9 60ZM7 95A17 17 0 1 0 41 95A17 17 0 1 0 7 95Z"/>
+    <g id="first">
+      <use xlink:href="#k" transform="translate(30 33) rotate(-7 49 56)"/>
+      <use xlink:href="#e" transform="translate(125 26) rotate(-6 40 70)"/>
+      <use xlink:href="#e" transform="translate(204 19) rotate(3 40 70)"/>
+      <use xlink:href="#p" transform="translate(284 14) rotate(-5 41 70)"/>
+      <use xlink:href="#y" transform="translate(370 11) rotate(6 43 70)"/>
+    </g>
+    <g id="second">
+      <use xlink:href="#u" transform="translate(47 158) rotate(-7 50 55)"/>
+      <use xlink:href="#p" transform="translate(146 155) rotate(-3 40 70)"/>
+      <use xlink:href="#p" transform="translate(234 150) rotate(3 40 70)"/>
+      <use xlink:href="#y" transform="translate(324 146) rotate(-2 43 70)"/>
+      <use xlink:href="#bang" transform="translate(411 146) rotate(9 25 56)"/>
+    </g>
+    <g id="both"><use xlink:href="#first"/><use xlink:href="#second"/></g>
+    <path id="star" d="M0-22Q2-3 18 0Q2 3 0 22Q-2 3-18 0Q-2-3 0-22"/>
+  </defs>
+  <g stroke-linejoin="round" fill-rule="evenodd">
+    <use xlink:href="#both" y="11" stroke-width="29" stroke="#142e55" fill="#142e55"/>
+    <use xlink:href="#both" y="6" stroke-width="29" stroke="#1a4770" fill="#1a4770"/>
+    <use xlink:href="#both" stroke-width="26" stroke="url(#sea)" fill="#1e4b7c"/>
+    <use xlink:href="#first" y="5" fill="#e49544"/>
+    <use xlink:href="#first" fill="url(#milk)" stroke="#fff" stroke-width="2"/>
+    <use xlink:href="#second" y="5" fill="#df6320"/>
+    <use xlink:href="#second" fill="url(#sun)" stroke="#fff1a6" stroke-width="2"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="6.6" stroke-linecap="round" opacity=".8">
+    <path d="M58 184L59 199M165 203L165 214M254 197L253 206M343 194L345 202M433 164L431 179"/>
+  </g>
+  <g stroke="#fffde9" stroke-width="3" fill="#ffe34e">
+    <use xlink:href="#star" transform="translate(160 25) rotate(12) scale(.88)"/>
+    <use xlink:href="#star" transform="translate(28 233) rotate(13)"/>
+    <use xlink:href="#star" transform="translate(464 275) rotate(-9) scale(.76)"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M342 18L352 6M362 24L380 14" stroke="#fff9ce" stroke-width="9"/>
+    <path d="M85 304L67 313M100 308L92 320" stroke="#fff9ce" stroke-width="9"/>
+  </g>
+</svg>

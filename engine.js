@@ -1041,9 +1041,9 @@
   const here = name => shell.dataset.phase===name;
   const valid = token => state.runToken===token;
   // The live invitation and the matching film share a rig, a camera and a timeline.
-  // No WebGL image fetches. The original 2D cels remain a capability fallback.
+  // Set textures are local data URLs. The original cels remain a capability fallback.
   const stage3D=byId('stage-3d');
-  let stageRig=null, lostRig=false;
+  let stageRig=null, lostRig=false, cueTime=0, frameId=null, revealTimer;
   function enableStudio(){
     if(!window.Sunny3D||!window.WebGL2RenderingContext)return;
     try{
@@ -1061,7 +1061,7 @@
   stage3D.addEventListener('webglcontextrestored',()=>{
     lostRig=false;animateStage();
   });
-  enableStudio();
+  if(window.Sunny3D)Sunny3D.ready.then(()=>{enableStudio();animateStage()}).catch(()=>{});
   function renderDepth(s){
     if(!stageRig||lostRig)return false;
     try{
@@ -1107,7 +1107,7 @@
       s=Art.cover(clock);s.cover=true;
     }else{
       const i=state.actStepIndex;
-      s=Art.state(i,here('loading')&&handBack===null?0:Art.lengths[i]-1/30);
+      s=Art.state(i,here('loading')&&handBack===null?cueTime:Art.lengths[i]-1/30);
       if(s.ball){s.ball.y+=5*Math.sin(2.4*clock);s.ball.x+=4*Math.sin(1.7*clock)}
     }
     s.t+=clock;
@@ -1209,7 +1209,13 @@
     wordPill.dataset.tone=word==='b'||word==='blue'?'blue':'red';
     setWordPill('',word,'');
   }
+  function clearReveal(){
+    clearTimeout(revealTimer);
+    if(frameId!==null)film.cancelVideoFrameCallback?.(frameId);
+    frameId=null;
+  }
   function unloadStage() {
+    clearReveal();
     shell.classList.remove("on-hold");clearAllTimers();loading(true);markRole('');
     if(stepPause){stepPause();stepPause=null}
     film.onloadedmetadata=film.onended=film.onplaying=film.onwaiting=film.onerror=null;film.pause();
@@ -1255,10 +1261,11 @@
     if(!keep){state.actStepIndex=i;clock=0}
     else handBack=prior;
     const token=state.runToken, item=LESSON.act1Steps[i];
+    cueTime=Math.max(0,Math.min(item.duration-.5,offset));
     state.act=1;phase('loading');btnPause.hidden=false;btnReplay.hidden=true;
     film.classList.remove('playing');loading();animateStage();
     // A fresh URL keeps Safari from reusing a 720p byte range from the old movie.
-    const url='video/'+item.id+'.mp4'+(location.protocol==='file:'?'':'?v=film4');
+    const url='video/'+item.id+'.mp4'+(location.protocol==='file:'?'':'?v=film5');
     // play() is issued synchronously on the initial tap, never from canplay.
     const retry=()=>{if(valid(token)) beginMovie(i,offset)};
     const attempt=()=>{
@@ -1273,7 +1280,19 @@
       if(state.paused){film.pause();return}
       loading(true);resumeMedia.hidden=true;blocked=null;
       state.actStepIndex=i;phase('movie');btnReplay.hidden=false;handBack=null;
-      film.classList.add('playing');
+      if(film.classList.contains('playing'))return;
+      // Keep the last complete stage frame until the decoder hands a frame
+      // to the compositor. Pausing immediately must not strand the curtain.
+      clearReveal();
+      const reveal=()=>{
+        if(!valid(token)||!here('movie'))return;
+        clearReveal();
+        film.classList.add('playing');
+      };
+      if(film.requestVideoFrameCallback){
+        frameId=film.requestVideoFrameCallback(reveal);
+        revealTimer=setTimeout(reveal,140);
+      }else reveal();
     };
     film.onwaiting=()=>{if(here('loading'))loading()};
     film.onerror=()=>{if(valid(token))offerRetry(retry,'↻ 重试')};
@@ -1281,7 +1300,7 @@
       if(!valid(token))return;
       if(!stageRig||lostRig)await preloaded;
       if(!valid(token)||(!ready&&(!stageRig||lostRig)))return;
-      clock=0;phase('handoff');animateStage();
+      clearReveal();clock=0;phase('handoff');animateStage();
       film.classList.remove('playing');
       if(item.event==='end'){finishEpisode();return}
       if(state.pace==='watch'){beginMovie(i+1);return}
