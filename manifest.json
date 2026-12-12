@@ -1,13 +1,13 @@
 {
-  "name": "布鲁伊英语启蒙 · Keepy Uppy",
+  "name": "红气球飞高高 · Keepy Uppy",
   "short_name": "布鲁伊英语",
   "description": "面向 3 岁幼儿的布鲁伊交互式美语故事与自然拼读启蒙",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#fff9ed",
-  "theme_color": "#fff9ed",
+  "background_color": "#e7f6ef",
+  "theme_color": "#c4e9fb",
   "icons": [
     {
       "src": "assets/icon-192.png",
@@ -19,5 +19,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "id": "./"
 }

@@ -1,23 +1,12 @@
-/* ==========================================================================
-   Bluey Keepy Uppy Studio — Flagship Storybook & iPad Broadcast Engine
-   - iPadOS Safari Single-Element Audio Unlock (100% reliable async voice playback!)
-   - Unified Foot-Locked Rig (bottom-anchored + separated flip/img transforms)
-   - Extended Story-Connected 4-Act Arc:
-       Act 1: 8-Beat Keepy Uppy Story (tree -> red balloon -> no floor -> up -> down -> colors -> fan -> tree POP!)
-       Act 2: 6-Step Single-Phoneme-First Turn-Taking (/b/ -> blue·balloon; /p/ -> pop!; up·fan)
-       Act 3: 6-Stage Plot-Connected Interactive Game (ending in Blowing Up a Brand-New Red Balloon!)
-       Act 4: Golden Sunset Recap & Sticker Ceremony
-   - Rich Secondary Motion: Balloon Squish-Stretch, Expanding Pop Rings, Star Confetti, Shadow Physics
-   ========================================================================== */
-
+// Keepy Uppy • film playback, live invitations and the original six free-play activities.
 (function () {
   const gsap = window.gsap;
   const LESSON = window.KEEPY_UPPY_LESSON;
 
   const params = new URLSearchParams(location.search);
-  const previewMode = params.get("preview");
+  const previewMode = ["act3_fan","act3_blow","act4"].includes(params.get("preview")) ? params.get("preview") : null;
 
-  // Preload all 19 unified foot-locked expression & gesture cels
+  // Preload all 20 unified foot-locked expression & gesture cels
   const SPRITES = {
     blueyIdle: "assets/sprites/bluey_idle.png",
     blueyIdleOpen: "assets/sprites/bluey_idle_open.png",
@@ -85,7 +74,7 @@
         // Silent tiny wav data URI unlocks the persistent <audio> tag for all future async steps on iPad Safari
         voicePlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
         const p = voicePlayer.play();
-        if (p && p.then) p.then(() => { voicePlayer.pause(); }).catch(() => {});
+        if (p && p.then) p.then(() => { if(voicePlayer.src.startsWith("data:"))voicePlayer.pause(); }).catch(() => { this.unlocked=false; });
       } catch {}
     },
 
@@ -140,9 +129,6 @@
         this._resolveCurrent = null;
         res();
       }
-      if ("speechSynthesis" in window) {
-        try { window.speechSynthesis.cancel(); } catch {}
-      }
       this.setSpeaking(false);
     },
     setSpeaking(v) {
@@ -169,25 +155,18 @@
         };
         this._resolveCurrent = done;
 
+        // Remain on the same voice and step on a denied play() or network interruption.
         const playFallback = () => {
-          if (fallbackText && "speechSynthesis" in window) {
-            try {
-              const u = new SpeechSynthesisUtterance(fallbackText);
-              u.lang = "en-US";
-              u.rate = 0.78;
-              u.pitch = speaker === "bingo" ? 1.32 : 1.05;
-              u.onstart = () => this.setSpeaking(true);
-              u.onend = done;
-              u.onerror = done;
-              window.speechSynthesis.speak(u);
-              return;
-            } catch {}
-          }
-          done();
+          if(finished||this._resolveCurrent!==done||state.paused)return;
+          const retry=()=>{
+            if(finished||this._resolveCurrent!==done)return;
+            if(voicePlayer.error)voicePlayer.load();
+            voicePlayer.play().catch(playFallback);
+          };
+          offerRetry(retry,voicePlayer?.error?'↻ 重试':'▶');
         };
-
         if (!voicePlayer) {
-          playFallback();
+          done();
           return;
         }
         voicePlayer.onplaying = () => this.setSpeaking(true);
@@ -292,21 +271,6 @@
     tapHand.hidden = true;
   }
 
-  function getAct1PauseMs() {
-    if (state.pace === "manual") return null;
-    return 3500;
-  }
-
-  function wait(ms, token) {
-    return new Promise((resolve) => {
-      if (token !== state.runToken || previewMode) {
-        resolve(false);
-        return;
-      }
-      state.stepTimer = setTimeout(() => resolve(token === state.runToken), ms);
-    });
-  }
-
   // ---- Live 7-Bar Rainbow Microphone Voice-Activity Detector ----
   const MicListener = {
     ready: false,
@@ -316,47 +280,45 @@
     dataArr: null,
     activeCancel: null,
 
+    disabled:false,
+    requestId:0,
+    enableTrack(on){
+      if(this.stream)for(const track of this.stream.getAudioTracks())track.enabled=on;
+    },
+    release(stop=true){
+      this.requestId++;if(stop)this.stopListening();
+      if(this.stream)this.stream.getTracks().forEach(track=>track.stop());
+      if(this.source)this.source.disconnect();
+      this.stream=this.source=this.analyser=null;
+      this.ready=false;this.updateParentNote();
+    },
     async ensureMic() {
-      if (previewMode) return false;
-      if (this.ready) return true;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        this.unavailableReason = "当前地址未启用 HTTPS，已自动切为「等宝宝读完点 ⭐ 我读完啦」模式（Mac 双击启动脚本或部署 HTTPS 可自动声波听娃）。";
-        this.updateParentNote();
-        return false;
+      if(previewMode||this.disabled)return false;
+      if(this.ready&&this.stream?.active)return true;
+      if(!navigator.mediaDevices?.getUserMedia||!isSecureContext||location.protocol==='file:'){
+        this.unavailableReason='当前地址请点「完成」。在 HTTPS 下可开启麦克风。';this.updateParentNote();return false;
       }
-      try {
+      const rev=++this.requestId;
+      try{
         AudioEngine.initCtx();
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
-        this.stream = stream;
-        const source = AudioEngine.ctx.createMediaStreamSource(stream);
-        this.analyser = AudioEngine.ctx.createAnalyser();
-        this.analyser.fftSize = 512;
-        this.analyser.smoothingTimeConstant = 0.62;
-        source.connect(this.analyser);
-        this.dataArr = new Uint8Array(this.analyser.fftSize);
-        this.ready = true;
-        this.unavailableReason = null;
-        this.updateParentNote();
-        return true;
-      } catch {
-        this.unavailableReason = "未开启麦克风权限，已自动切为「等宝宝读完点 ⭐ 我读完啦」确认模式。";
-        this.updateParentNote();
+        const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+        if(rev!==this.requestId){stream.getTracks().forEach(t=>t.stop());return false}
+        this.stream=stream;
+        this.source=AudioEngine.ctx.createMediaStreamSource(stream);
+        this.analyser=AudioEngine.ctx.createAnalyser();this.analyser.fftSize=1024;
+        this.source.connect(this.analyser);this.dataArr=new Uint8Array(this.analyser.fftSize);
+        this.ready=true;this.enableTrack(here('listen')&&!state.paused);this.unavailableReason='';this.updateParentNote();return true;
+      }catch{
+        if(rev===this.requestId){
+          this.disabled=true;this.unavailableReason='未获麦克风权限，读完后请点「完成」。';this.release(false);
+        }
         return false;
       }
     },
-
-    updateParentNote() {
-      if (!pmMicNote) return;
-      if (this.ready) {
-        pmMicNote.textContent = "实时麦克风已就绪：跟读时会自动感知宝宝声音，等宝宝说完立刻撒花表扬！";
-        if (btnEnableMic) btnEnableMic.textContent = "麦克风已开启";
-      } else if (this.unavailableReason) {
-        pmMicNote.textContent = this.unavailableReason;
-      }
+    updateParentNote(){
+      pmMicNote.textContent=this.ready?'麦克风就绪，跟读时会显示声波':this.unavailableReason||(this.disabled?'麦克风已关闭，读完后请点「完成」。':'跟读时检测声音。未授权时点「完成」。');
+      btnEnableMic.textContent=this.ready?'关闭麦克风':'开启麦克风';
     },
-
     stopListening() {
       if (this.activeCancel) {
         const fn = this.activeCancel;
@@ -374,63 +336,31 @@
           resolve("cancelled");
           return;
         }
-        const hasMic = await this.ensureMic();
-        if (token !== state.runToken) {
-          resolve("cancelled");
-          return;
-        }
-
-        micDock.hidden = false;
-        micDock.classList.remove("hearing");
-        micStatus.textContent = hasMic
-          ? "布鲁伊和宾果正竖着耳朵听宝宝读…（说完自动撒花）"
-          : "轮到宝宝大声读啦！读完点「我读完啦」";
-
-        let finished = false;
-        let rafId = null;
-        let nudgeTimer = null;
-        let nudging = false;
-
-        const cleanup = (result) => {
-          if (finished) return;
-          finished = true;
-          cancelAnimationFrame(rafId);
-          clearTimeout(nudgeTimer);
-          btnChildDone.onclick = null;
-          btnReplayTurn.onclick = null;
-          micDock.hidden = true;
-          micDock.classList.remove("hearing");
-          this.activeCancel = null;
+        const manual=state.pace==='manual';
+        let finished=false,rafId=null;
+        micDock.hidden=false;micDock.classList.add('manual');
+        const cleanup=result=>{
+          if(finished)return;
+          finished=true;cancelAnimationFrame(rafId);
+          btnChildDone.onclick=btnReplayTurn.onclick=null;
+          micDock.hidden=true;micDock.classList.remove('hearing');
+          this.activeCancel=null;
+          this.enableTrack(false);if(!this.ready)this.requestId++;
           resolve(result);
         };
-
-        this.activeCancel = () => cleanup("cancelled");
-        btnChildDone.onclick = () => cleanup("done");
-        btnReplayTurn.onclick = () => cleanup("replay");
-
-        nudgeTimer = setTimeout(async () => {
-          if (finished || token !== state.runToken) return;
-          nudging = true;
-          micStatus.textContent = "没关系，跟着布鲁伊轻轻说一遍吧～";
-          bluey.setStance("point_you");
-          bingo.setStance("point_you");
-          await sayLine(step.nudgeAudio, step.nudgeFallback, "bluey");
-          if (finished || token !== state.runToken) return;
-          nudging = false;
-          bluey.setStance("listen");
-          bingo.setStance("listen");
-          micStatus.textContent = hasMic
-            ? "布鲁伊和宾果继续竖着耳朵等你读哦～"
-            : "轮到宝宝读啦！读完点「我读完啦」";
-        }, 10500);
-
+        this.activeCancel=()=>cleanup('cancelled');
+        btnChildDone.onclick=()=>{if(!state.paused)cleanup('done')};
+        btnReplayTurn.onclick=()=>{if(!state.paused)cleanup('replay')};
+        if(!manual&&!this.disabled&&!this.ready)await this.ensureMic();
+        if(finished||token!==state.runToken)return;
+        this.enableTrack(!state.paused&&!manual);
         let startTs = performance.now();
         let baselineSum = 0;
         let baselineCount = 0;
         let baseline = 0.012;
         let voiceHoldMs = 0;
         let speechStarted = false;
-        let speechStartTs = 0;
+
         let lastVoiceTs = 0;
         let prevTs = startTs;
 
@@ -439,7 +369,10 @@
           const dt = Math.min(80, now - prevTs);
           prevTs = now;
 
-          if (hasMic && this.analyser && !nudging) {
+          if(state.paused){lastVoiceTs=now;rafId=requestAnimationFrame(tick);return}
+          const hasMic=!manual&&this.ready&&this.stream?.active&&this.analyser;
+          micDock.classList.toggle('manual',!hasMic);
+          if(hasMic){
             this.analyser.getByteTimeDomainData(this.dataArr);
             let sumSq = 0;
             for (let i = 0; i < this.dataArr.length; i++) {
@@ -448,7 +381,7 @@
             }
             const rms = Math.sqrt(sumSq / this.dataArr.length);
 
-            if (now - startTs < 380) {
+            if (now - startTs < 140) {
               baselineSum += rms;
               baselineCount += 1;
               baseline = Math.max(0.008, Math.min(0.045, baselineSum / baselineCount));
@@ -459,11 +392,11 @@
               if (!speechStarted) {
                 if (rms > startThresh) {
                   voiceHoldMs += dt;
-                  if (voiceHoldMs >= 165) {
+                  if (voiceHoldMs >= (step.sound ? 27 : 95)) {
                     speechStarted = true;
-                    speechStartTs = now;
+
                     lastVoiceTs = now;
-                    clearTimeout(nudgeTimer);
+
                     micDock.classList.add("hearing");
                     micStatus.textContent = "听到宝宝的声音啦！真响亮，说完就撒花～";
                   }
@@ -472,7 +405,7 @@
                 }
               } else {
                 if (rms > keepThresh) lastVoiceTs = now;
-                if (now - lastVoiceTs >= 1150 || now - speechStartTs >= 4800) {
+                if (now - lastVoiceTs >= (step.words.length>1 ? 2100 : 1450)) {
                   cleanup("spoken");
                   return;
                 }
@@ -486,6 +419,7 @@
               bar.style.height = `${Math.min(28, h)}px`;
             });
           } else {
+            speechStarted=false;voiceHoldMs=0;
             waveBars.forEach((bar, i) => {
               const h = Math.round(10 + 7 * Math.sin(now * 0.0045 + i * 0.72));
               bar.style.height = `${h}px`;
@@ -571,10 +505,14 @@
 
   let fxTick = 0;
   function drawFX() {
+    if(state.paused||(state.act!==3&&!confetti.length&&!popRings.length)){
+      if(!state.paused)fctx.clearRect(0,0,960,540);
+      if(!previewMode)requestAnimationFrame(drawFX);return;
+    }
     fxTick += 0.028;
     fctx.clearRect(0, 0, 960, 540);
 
-    for (const d of dust) {
+    if(state.act===3)for (const d of dust) {
       d.y -= d.vy;
       d.x += Math.sin(fxTick + d.ph) * 0.22;
       if (d.y < 30) d.y = 445;
@@ -584,7 +522,7 @@
       fctx.fill();
     }
 
-    if (state.fanOn) {
+    if (state.fanOn&&state.act===3) {
       fctx.save();
       fctx.strokeStyle = "rgba(255, 255, 255, 0.84)";
       fctx.lineWidth = 4;
@@ -691,7 +629,7 @@
     face(dir, instant = false) {
       this.facing = dir;
       if (instant || previewMode) gsap.set(blueyFlip, { scaleX: dir });
-      else gsap.to(blueyFlip, { scaleX: dir, duration: 0.24, ease: "power2.out" });
+      else gsap.set(blueyFlip, { scaleX: dir });
     },
     resetTransform(instant = false) {
       if (this.listenTween) { this.listenTween.kill(); this.listenTween = null; }
@@ -756,23 +694,23 @@
     },
     pressButtonLean() {
       const tl = gsap.timeline();
-      tl.to(blueyImg, { rotation: -9, x: -8, scaleY: 0.94, duration: 0.22, ease: "power2.in" })
+      tl.to(blueyImg, { rotation: -9, x: -8, duration: 0.22, ease: "power2.in" })
         .to(blueyImg, { rotation: 0, x: 0, scaleY: 1, duration: 0.36, ease: "elastic.out(1, 0.5)" });
       return tl;
     },
     jump(px = 78, onApex) {
       const prevStance = this.stance === "jump" ? "relaxed" : this.stance;
       const tl = gsap.timeline();
-      tl.to(blueyImg, { scaleX: 1.04, scaleY: 0.95, y: 3, duration: 0.11, ease: "power2.in" })
+      tl.to(blueyImg, { y: 3, duration: 0.11, ease: "power2.in" })
         .to(blueyShadow, { scale: 1.06, duration: 0.11 }, "<")
         .add(() => this.setStance("jump"))
-        .to(blueyImg, { y: -px, scaleX: 0.97, scaleY: 1.03, duration: 0.28, ease: "power2.out" })
+        .to(blueyImg, { y: -px, duration: 0.28, ease: "power2.out" })
         .to(blueyShadow, { scale: 0.56, opacity: 0.15, duration: 0.26 }, "<")
         .add(() => { if (onApex) onApex(); })
         .to(blueyImg, { y: 0, duration: 0.3, ease: "power2.in" })
         .to(blueyShadow, { scale: 1.04, opacity: 1, duration: 0.3 }, "<")
         .add(() => this.setStance(prevStance, "closed"))
-        .to(blueyImg, { scaleX: 1.04, scaleY: 0.95, duration: 0.09 })
+        .to(blueyImg, { duration: 0.09 })
         .to(blueyImg, { scaleX: 1, scaleY: 1, duration: 0.26, ease: "elastic.out(1, 0.55)" })
         .to(blueyShadow, { scale: 1, duration: 0.26 }, "<");
       return tl;
@@ -900,6 +838,7 @@
   let lipIdx = 0;
   AudioEngine.onSpeakChange = (speaking, speaker) => {
     clearInterval(lipTimer);
+    if(state.act!==3&&state.act!==4)return;
     if (speaking) {
       lipIdx = 0;
       const updateMouth = () => {
@@ -1086,525 +1025,284 @@
     return AudioEngine.play(key, fallback, speaker);
   }
 
-  // ---- ACT 0: COVER ----
-  function showCover() {
-    clearAllTimers();
-    state.act = 0;
-    setCamera("normal", true);
-    setFan(false, true);
-    gsap.set([sunsetWash, treeShimmer], { opacity: 0 });
-    coverOverlay.hidden = false;
-    recapOverlay.hidden = true;
-    wordPill.hidden = true;
-    speakCue.hidden = true;
-    playBanner.hidden = true;
-    showPhonicsOrb(null);
-    popBubblesGroup.hidden = true;
+  // ---- Same actors, same scene, one persistent Safari video element. ----
+  const byId = id => document.getElementById(id);
+  const Art = window.SunnyStage, P = window.Puppets, shell = document.querySelector('.app-shell');
+  const film = byId('film'), resumeMedia = byId('media-resume'), buffer = byId('buffer');
+  const target = byId('scene-target'), endScene = byId('end-scene');
+  const rear = byId('film-bg').getContext('2d'), front = byId('film-front').getContext('2d');
+  const rigs = { A:[actorBlueyEl,byId('bluey-puppet').getContext('2d')], B:[actorBingoEl,byId('bingo-puppet').getContext('2d')] };
+  const images = {};
+  let ready = false, clock = 0, activeFrame = 0, lastFrame = 0, role = '', voiceMark = '', pausedByDrawer = false;
+  let bufferTimer, blocked = null, stepPause = null, handBack = null;
+  const scene = () => LESSON.act1Steps[state.actStepIndex];
+  const liveMode = () => shell.classList.contains('film-mode');
+  const phase = name => { shell.dataset.phase=name; };
+  const here = name => shell.dataset.phase===name;
+  const valid = token => state.runToken===token;
+  const preloaded = Promise.all(Object.entries(Art.urls).map(([name,path])=>new Promise((resolve,reject)=>{
+    const img=images[name]=new Image();
+    img.onload=resolve;img.onerror=()=>reject(Error(path));img.src=path;
+  }))).then(()=>{ready=true;paintLive()}).catch(()=>{offerRetry(()=>location.reload(),'重新载入')});
 
-    bluey.xPct = 23.5;
-    bingo.xPct = 76.5;
-    gsap.set(actorBlueyEl, { left: "23.5%" });
-    gsap.set(actorBingoEl, { left: "76.5%" });
-    bluey.face(1, true);
-    bluey.setStance("pointing", "open");
-    bingo.setStance("cheer");
-
-    balloons.red.el.hidden = false;
-    gsap.set(balloons.red.el, { left: "50.5%", top: "33%", opacity: 1 });
-    gsap.set(balloons.red.img, { scale: 1 });
-    setHalo(balloons.red.halo, false);
-    balloons.blue.el.hidden = true;
-    balloons.yellow.el.hidden = true;
-    setHalo(fanHalo, false);
-
-    btnPause.hidden = true;
-    btnReplay.hidden = true;
-    btnNext.hidden = true;
-    updateJourney(0, 0, "准备开场 · 点击「开始故事」");
+  function offerRetry(fn,label='▶'){
+    blocked=fn;resumeMedia.textContent=label;resumeMedia.hidden=false;
+    buffer.hidden=true;clearTimeout(bufferTimer);
   }
-
-  // ---- ACT 1: 8-BEAT KEEPY UPPY STORY MICRO-EPISODE (Tightly Connected Plot!) ----
-  function startAct1(startIndex = 0) {
-    clearAllTimers();
-    const token = state.runToken;
-    state.act = 1;
-    state.paused = false;
-    coverOverlay.hidden = true;
-    recapOverlay.hidden = true;
-    playBanner.hidden = true;
-    speakCue.hidden = true;
-    showPhonicsOrb(null);
-    popBubblesGroup.hidden = true;
-    gsap.set(sunsetWash, { opacity: 0 });
-
-    btnPause.hidden = false;
-    btnPause.innerHTML = SVG_PAUSE;
-    btnReplay.hidden = false;
-    btnNext.hidden = false;
-
-    const steps = LESSON.act1Steps;
-    let idx = startIndex;
-
-    function waitForStoryTap(targetName, handX, handY, autoMs, tok) {
-      return new Promise((resolve) => {
-        if (tok !== state.runToken || previewMode) {
-          resolve(false);
-          return;
+  resumeMedia.onclick=()=>{
+    const fn=blocked;blocked=null;resumeMedia.hidden=true;AudioEngine.unlockForSafari();
+    if(fn)fn();
+  };
+  function loading(hide=false){
+    clearTimeout(bufferTimer);buffer.hidden=true;
+    if(!hide)bufferTimer=setTimeout(()=>{if(!blocked&&!state.paused&&here('loading'))buffer.hidden=false},650);
+  }
+  function paintPuppet(who,a,t){
+    const [node,c]=rigs[who], grid=P.grids[who];
+    const pos=(k,v)=>{if(node.style.getPropertyValue(k)!==v)node.style.setProperty(k,v)};
+    pos('--track',a.x/12.8+'%');pos('--floor',(720-a.y-14*a.scale)/7.2+'%');pos('--size',grid.h*a.scale/7.2+'%');
+    c.clearRect(0,0,800,870);
+    P.actor(c,images,who,{...a,x:400,y:856,scale:1,lift:a.lift/a.scale},t);
+  }
+  function paintLive(){
+    if(!ready||!liveMode()||here('movie'))return;
+    let s;
+    if(here('cover')){
+      s=Art.state(6,0);s.leaf=null;
+      s.ball={x:889+Math.sin(clock*1.3)*10,y:162+9*Math.cos(clock*1.86),size:.89};
+      Object.assign(s.A,{x:674,y:649,scale:1.07,pose:'show',dx:.8,dy:-.9,tilt:-4,mouth:.8});
+      Object.assign(s.B,{x:1080,y:639,scale:.83,pose:'jump',lift:14+14*Math.sin(3.3*clock),lean:2.4});
+    }else{
+      const i=state.actStepIndex;
+      s=Art.state(i,here('loading')&&handBack===null?0:Art.lengths[i]-1/30);
+      if(s.ball){s.ball.y+=5*Math.sin(2.4*clock);s.ball.x+=4*Math.sin(1.7*clock)}
+    }
+    s.t+=clock;
+    if(here('echo')||here('listen')){
+      if(s.block)s.block[1]-=62*P.clamp(clock/.67);
+      Object.assign(s.A,{pose:role==='bingo'?'across':role==='child'?'you':role==='listen'?'listen':'idle',tilt:0,flip:false});
+      Object.assign(s.B,{pose:role==='bluey'?'across':role==='child'?'you':role==='listen'?'listen':'idle',tilt:0,flip:false});
+      s.A.dx=.66;s.B.dx=-.66;s.A.dy=s.B.dy=0;
+      if(role==='child'||role==='listen'){
+        s.A.dx=-.48;s.B.dx=.57;s.A.dy=s.B.dy=.16;
+        s.A.tilt=role==='listen'?5.3:0;s.B.tilt=-s.A.tilt;
+      }
+      if(s.leaf)s.leaf=[639,373+8*Math.sin(clock*2)];
+      if(s.ball?.size>0&&s.n!==6){s.ball.size=.55;s.ball.y=239+5*Math.cos(clock*2)}
+    }
+    if(AudioEngine.speaking && !state.paused){
+      const time=voicePlayer.currentTime;
+      const sound=voiceMark.includes('single');
+      const v=sound?(time>.097&&time<.24?.64:0):(.45+.54*Math.sin(time*24.6));
+      for(const id of ['A','B']){
+        if(AudioEngine.activeSpeaker==='both'||AudioEngine.activeSpeaker===(id==='A'?'bluey':'bingo')){
+          const a=s[id];a.mouth=v;a.ooo=sound&&voiceMark.endsWith('_p');a.tilt+=Math.sin(time*6)*2;
         }
-        state.act1TapTarget = targetName;
-        showTapHand(handX, handY);
-        if (targetName === "tree") treeShimmer.classList.add("clickable");
-        if (targetName === "red") setHalo(balloons.red.halo, true);
-        if (targetName === "fan") setHalo(fanHalo, true);
-
-        let doneFlag = false;
-        const finish = (wasTapped) => {
-          if (doneFlag) return;
-          doneFlag = true;
-          clearTimeout(state.stepTimer);
-          state.act1TapTarget = null;
-          state.act1TapResolve = null;
-          treeShimmer.classList.remove("clickable");
-          setHalo(balloons.red.halo, false);
-          setHalo(fanHalo, false);
-          hideTapHand();
-          resolve(wasTapped);
-        };
-        state.act1TapResolve = finish;
-        if (autoMs !== null) {
-          state.stepTimer = setTimeout(() => finish(false), autoMs);
-        }
+      }
+    }
+    if(here('reward')||here('loading')&&handBack!==null){
+      const u=P.clamp((clock-handBack)/1.24),jump=Math.sin(Math.PI*u);
+      if(scene().event==='fan'){
+        s.wind=u*1.7;s.bg=u>.52?'windy':'sunny';
+        s.A.lean=4*jump;
+      }else if(LESSON.targets[scene().event]){
+        if(s.ball)s.ball.squish=jump*(1-u);
+      }else{
+        for(const a of [s.A,s.B]){if(u<.82)a.pose='jump';a.lift=jump*43}
+      }
+    }
+    Art.backdrop(rear,images,s);front.clearRect(0,0,1280,720);
+    paintPuppet('A',s.A,s.t);paintPuppet('B',s.B,s.t);Art.front(front,images,s);
+  }
+  function liveFrame(now){
+    if(!liveMode()||here('movie')){activeFrame=0;return}
+    if(now-lastFrame>=31){
+      if(!state.paused){clock+=Math.min(.065,(now-lastFrame)/1000);paintLive()}
+      lastFrame=now;
+    }
+    activeFrame=requestAnimationFrame(liveFrame);
+  }
+  function animateStage(){
+    if(!activeFrame){lastFrame=performance.now();activeFrame=requestAnimationFrame(liveFrame)}
+    paintLive();
+  }
+  function markRole(next){
+    role=next;
+    bluey.setTurnRing(next==='bluey');bingo.setTurnRing(next==='bingo');
+  }
+  function showWord(word){
+    if(!word){wordPill.hidden=true;return}
+    wordPill.dataset.tone=word==='b'||word==='blue'?'blue':'red';
+    setWordPill('',word,'');
+  }
+  function unloadStage() {
+    shell.classList.remove("on-hold");clearAllTimers();loading(true);markRole('');
+    if(stepPause){stepPause();stepPause=null}
+    film.onended=film.onplaying=film.onwaiting=film.onerror=null;film.pause();
+    blocked=null;resumeMedia.hidden=true;state.paused=false;
+    handBack=null;wordPill.hidden=speakCue.hidden=playBanner.hidden=target.hidden=recapOverlay.hidden=coverOverlay.hidden=endScene.hidden=true;
+    popBubblesGroup.hidden=phonicsOrb.hidden=true;btnNext.hidden=true;
+    btnPause.innerHTML=SVG_PAUSE;gsap.globalTimeline.resume();
+    clearTimeout(state.stepTimer);
+  }
+  function showCover(){
+    unloadStage();MicListener.release();
+    state.act=0;state.actStepIndex=0;
+    shell.classList.add('film-mode');phase('cover');film.classList.remove('playing');
+    btnPause.hidden=btnReplay.hidden=true;coverOverlay.hidden=false;clock=0;
+    animateStage();
+  }
+  function leaveCinema(){
+    unloadStage();MicListener.release();
+    shell.classList.remove('film-mode');phase('extra');film.classList.remove('playing');
+    gsap.set(cameraWorld,{scale:1,xPercent:0,yPercent:0});
+    for(const elem of [actorBlueyEl,actorBingoEl])elem.style.removeProperty('left');
+    bluey.xPct=34.5;bingo.xPct=66.5;
+    state.stars=0;
+  }
+  // Elapsed-time waits pause along with the media, including mid-demonstration.
+  async function rest(sec,token){
+    const end=clock+sec;
+    while(valid(token)&&(state.paused||clock<end)){
+      await new Promise(resolve=>{const id=setTimeout(resolve,42);stepPause=()=>{clearTimeout(id);resolve()}});
+    }
+    stepPause=null;return valid(token);
+  }
+  async function line(key,who,token){
+    if(!await rest(0,token))return false;
+    voiceMark=key;
+    await sayLine(key,'',who);return valid(token);
+  }
+  function beginMovie(i,offset=0){
+    AudioEngine.unlockForSafari();
+    const keep=liveMode()&&!here('cover')&&!here('end')&&i===state.actStepIndex+1;
+    const prior=handBack;
+    unloadStage();shell.classList.add('film-mode');
+    if(!keep){state.actStepIndex=i;clock=0}
+    else handBack=prior;
+    const token=state.runToken, item=LESSON.act1Steps[i];
+    state.act=1;phase('loading');btnPause.hidden=false;btnReplay.hidden=true;
+    film.classList.remove('playing');loading();animateStage();
+    const url='video/'+item.id+'.mp4';
+    // play() is issued synchronously on the initial tap, never from canplay.
+    const retry=()=>{if(valid(token)) beginMovie(i,offset)};
+    const attempt=()=>{
+      const p=film.play();
+      if(p)p.catch(e=>{
+        if(!valid(token)||state.paused)return;
+        if(e.name==='NotAllowedError')offerRetry(attempt);else offerRetry(retry,'↻ 重试');
       });
-    }
-
-    async function runStep() {
-      if (token !== state.runToken) return;
-      if (idx >= steps.length) {
-        startAct2(0);
-        return;
-      }
-      state.actStepIndex = idx;
-      const step = steps[idx];
-      const pct = 5 + Math.round((idx / steps.length) * 25);
-      updateJourney(1, pct, "");
-      setWordPill(step.badge, state.level === 1 ? step.enL1 : step.enL2, "", idx, steps.length);
-      speakCue.hidden = true;
-      hideTapHand();
-
-      gsap.set(treeShimmer, { opacity: 0 });
-      treeShimmer.classList.remove("clickable");
-      setHalo(balloons.red.halo, false);
-      setHalo(balloons.blue.halo, false);
-      setHalo(balloons.yellow.halo, false);
-      setHalo(fanHalo, false);
-      bluey.crouchDown(false);
-      bluey.listenTilt(false);
-      bingo.listenTilt(false);
-      bingo.setStance("idle", "closed");
-      gsap.set(balloons.red.img, { scale: 1, x: 0 });
-
-      if (step.id === "tree") {
-        setFan(false, Boolean(previewMode));
-        setCamera("window", Boolean(previewMode));
-        balloons.red.el.hidden = true;
-        balloons.blue.el.hidden = true;
-        balloons.yellow.el.hidden = true;
-        bluey.setStance("relaxed", "closed");
-        bluey.walkTo(41.5, 0.85, 1);
-        bingo.walkTo(64.5, 0.75);
-        await wait(700, token);
-        if (token !== state.runToken) return;
-        bluey.setStance("pointing", "closed");
-        gsap.to(treeShimmer, { opacity: 1, duration: 0.55 });
-        if (previewMode === "act1_tree") { showTapHand(50, 40); return; }
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        const tapped = await waitForStoryTap("tree", 50, 40, state.pace === "manual" ? null : 5500, token);
-        if (token !== state.runToken) return;
-        if (tapped) {
-          AudioEngine.chord();
-          spawnPopRing(48.5, 38.5, "#ffd166", 90);
-          spawnConfetti(48.5, 38.5, 22);
-          bluey.cheer();
-          bingo.cheer();
-          await wait(1100, token);
-        }
-      } else if (step.id === "red_balloon") {
-        setFan(false, Boolean(previewMode));
-        setCamera("normal", Boolean(previewMode));
-        balloons.red.el.hidden = false;
-        gsap.fromTo(balloons.red.el, { left: "64%", top: "15%" }, { left: "51%", top: "42%", duration: 1.35, ease: "power2.out" });
-        bluey.walkTo(35.5, 0.7, 1);
-        await wait(650, token);
-        if (token !== state.runToken) return;
-        bluey.setStance("pointing", "closed");
-        if (previewMode) return;
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        await wait(getAct1PauseMs() || 3500, token);
-      } else if (step.id === "rule_no") {
-        setCamera("normal", Boolean(previewMode));
-        balloons.red.el.hidden = false;
-        gsap.set(balloons.red.el, { left: "51%", top: "42%" });
-        bluey.setStance("relaxed", "closed");
-        bluey.walkTo(39, 0.55, 1);
-        gsap.to(balloons.red.el, { top: "68%", duration: 1.15, ease: "sine.inOut" });
-        await wait(700, token);
-        if (token !== state.runToken) return;
-        bluey.crouchDown(true);
-        bluey.shakeNo();
-        if (previewMode) return;
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        // Let the child rescue the red balloon from touching the floor!
-        await waitForStoryTap("red", 53, 66, state.pace === "manual" ? null : 5500, token);
-        if (token !== state.runToken) return;
-        bluey.crouchDown(false);
-        bluey.jump(64, () => {
-          AudioEngine.boingSfx();
-          squishBalloon(balloons.red);
-          spawnConfetti(51, 52, 22);
-          gsap.to(balloons.red.el, { top: "30%", duration: 0.75, ease: "power2.out" });
-          bingo.cheer();
-        });
-        await wait(1350, token);
-      } else if (step.id === "up") {
-        setCamera("normal", Boolean(previewMode));
-        balloons.red.el.hidden = false;
-        gsap.set(balloons.red.el, { left: "51%", top: "45%" });
-        bluey.setStance("relaxed", "closed");
-        bluey.walkTo(44, 0.6, 1);
-        await wait(600, token);
-        if (token !== state.runToken) return;
-        if (previewMode) return;
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        // Interactive story tap: child slaps the red balloon UP together with Bluey!
-        await waitForStoryTap("red", 53, 45, state.pace === "manual" ? null : 5200, token);
-        if (token !== state.runToken) return;
-        bluey.jump(82, () => {
-          AudioEngine.boingSfx();
-          squishBalloon(balloons.red);
-          spawnConfetti(51, 32, 24);
-          gsap.to(balloons.red.el, { top: "19%", duration: 0.85, ease: "power2.out" });
-          bingo.cheer();
-        });
-        await wait(1400, token);
-      } else if (step.id === "down") {
-        setCamera("normal", Boolean(previewMode));
-        balloons.red.el.hidden = false;
-        bluey.walkTo(36, 0.55, 1);
-        await wait(450, token);
-        if (token !== state.runToken) return;
-        bluey.setStance("relaxed", "closed");
-        bluey.crouchDown(true);
-        gsap.timeline()
-          .to(balloons.red.el, { left: "56%", top: "40%", duration: 0.9, ease: "sine.inOut" })
-          .to(balloons.red.el, { left: "49%", top: "61%", duration: 1.1, ease: "sine.inOut" });
-        if (previewMode) return;
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        await wait(getAct1PauseMs() || 3500, token);
-      } else if (step.id === "colors") {
-        setCamera("normal", Boolean(previewMode));
-        balloons.red.el.hidden = false;
-        balloons.blue.el.hidden = false;
-        balloons.yellow.el.hidden = false;
-        gsap.set(balloons.red.el, { left: "51%", top: "42%" });
-        bluey.walkTo(41, 0.55, -1);
-        gsap.fromTo(balloons.blue.el, { left: "26%", top: "66%" }, { top: "37%", duration: 1.1, ease: "power2.out" });
-        gsap.fromTo(balloons.yellow.el, { left: "74%", top: "66%" }, { top: "38%", duration: 1.25, ease: "power2.out" });
-        setTimeout(() => { if (token === state.runToken) bluey.face(1); }, 1650);
-        if (!previewMode) bingo.cheer();
-        if (previewMode) return;
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        await wait(getAct1PauseMs() || 3500, token);
-      } else if (step.id === "fan") {
-        setCamera("normal", Boolean(previewMode));
-        balloons.blue.el.hidden = true;
-        balloons.yellow.el.hidden = true;
-        balloons.red.el.hidden = false;
-        gsap.set(balloons.red.el, { left: "48%", top: "42%" });
-        bluey.setStance("relaxed", "closed");
-        bluey.walkTo(31, 0.75, -1);
-        await wait(780, token);
-        if (token !== state.runToken) return;
-        if (previewMode) return;
-        // Interactive story tap: child taps the retro turquoise fan WITH Bluey!
-        await waitForStoryTap("fan", 19, 53, state.pace === "manual" ? null : 5500, token);
-        if (token !== state.runToken) return;
-        bluey.pressButtonLean();
-        await wait(240, token);
-        if (token !== state.runToken) return;
-        setFan(true);
-        bluey.walkTo(36.5, 0.5, 1);
-        gsap.to(balloons.red.el, { left: "66%", top: "30%", duration: 1.25, ease: "power2.out" });
-        bingo.walkTo(68.5, 0.8);
-        bingo.cheer();
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        await wait(1600, token);
-      } else if (step.id === "cliffhanger_pop") {
-        setFan(true, Boolean(previewMode));
-        setCamera("suspense", Boolean(previewMode));
-        balloons.blue.el.hidden = true;
-        balloons.yellow.el.hidden = true;
-        balloons.red.el.hidden = false;
-        bluey.setStance("pointing", "open");
-        bluey.walkTo(38, 0.5, 1);
-        bingo.walkTo(67, 0.5);
-        gsap.to(treeShimmer, { opacity: 1, duration: 0.45 });
-        gsap.to(balloons.red.el, { left: "57%", top: "27%", duration: 1.1, ease: "power1.inOut" });
-        if (previewMode) return;
-        await wait(1150, token);
-        if (token !== state.runToken) return;
-        gsap.to(balloons.red.img, { x: 5, scale: 1.12, duration: 0.08, yoyo: true, repeat: -1 });
-        // Interactive story climax: child taps the wobbling balloon to trigger POP!
-        await waitForStoryTap("red", 59, 29, state.pace === "manual" ? null : 4200, token);
-        if (token !== state.runToken) return;
-        gsap.killTweensOf(balloons.red.img, "x,scale");
-        AudioEngine.popSfx();
-        spawnPopRing(57, 27, "#ff7096", 115);
-        spawnConfetti(57, 27, 44);
-        balloons.red.el.hidden = true;
-        gsap.set(balloons.red.img, { x: 0, scale: 1 });
-        setFan(false);
-        await sayLine(step.audio, step.fallbackSay, "bluey");
-        if (token !== state.runToken) return;
-        await wait(1400, token);
-      }
-
-      if (token === state.runToken && !state.paused && state.pace !== "manual") {
-        idx += 1;
-        runStep();
-      }
-    }
-
-    btnNext.onclick = () => {
-      if (idx + 1 < steps.length) startAct1(idx + 1);
-      else startAct2(0);
     };
-    runStep();
+    film.onplaying=()=>{
+      if(!valid(token))return;
+      if(state.paused){film.pause();return}
+      loading(true);resumeMedia.hidden=true;blocked=null;
+      state.actStepIndex=i;phase('movie');btnReplay.hidden=false;handBack=null;
+      film.classList.add('playing');
+    };
+    film.onwaiting=()=>{if(here('loading'))loading()};
+    film.onerror=()=>{if(valid(token))offerRetry(retry,'↻ 重试')};
+    film.onended=async()=>{
+      if(!valid(token))return;
+      await preloaded;if(!valid(token)||!ready)return;
+      clock=0;phase('handoff');animateStage();
+      film.classList.remove('playing');
+      if(item.event==='end'){finishEpisode();return}
+      if(state.pace==='watch'){beginMovie(i+1);return}
+      if(LESSON.targets[item.event])offerTap();
+      else startAct2();
+    };
+    film.src=url;
+    film.onloadedmetadata=()=>{
+      if(valid(token)&&offset>0)film.currentTime=Math.min(item.duration-.5,offset);
+      film.onloadedmetadata=null;
+    };
+    attempt();
   }
-
-  // ---- ACT 2: 6-STEP SCAFFOLDED SINGLE-PHONEME-FIRST TURN-TAKING RELAY ----
-  // Strictly Single Phoneme FIRST (/b/ -> blue·balloon; /p/ -> pop!)
-  function startAct2(startIndex = 0) {
-    clearAllTimers();
-    const token = state.runToken;
-    state.act = 2;
-    state.paused = false;
-    coverOverlay.hidden = true;
-    recapOverlay.hidden = true;
-    playBanner.hidden = true;
-    popBubblesGroup.hidden = true;
-    gsap.set([treeShimmer, sunsetWash], { opacity: 0 });
-    setFan(false, Boolean(previewMode));
-    setCamera("teach", Boolean(previewMode));
-
-    btnPause.hidden = false;
-    btnPause.innerHTML = SVG_PAUSE;
-    btnReplay.hidden = false;
-    btnNext.hidden = false;
-
-    const steps = LESSON.act2Steps;
-    let idx = startIndex;
-
-    async function runTeach() {
-      if (token !== state.runToken) return;
-      if (idx >= steps.length) {
-        startAct3(0);
-        return;
-      }
-      state.actStepIndex = idx;
-      const step = steps[idx];
-      const pct = 32 + Math.round((idx / steps.length) * 30);
-      updateJourney(2, pct, `第二幕 · ${step.stepTag}（${idx + 1}/${steps.length}）`);
-      setWordPill(step.badge, state.level === 1 ? step.enL1 : step.enL2, step.zh, idx, steps.length);
-
-      MicListener.stopListening();
-      bluey.crouchDown(false);
-      bluey.listenTilt(false);
-      bingo.listenTilt(false);
-      bluey.setTurnRing(false);
-      bingo.setTurnRing(false);
-      bluey.phonicsO = Boolean(step.isPhonicsO);
-      bingo.phonicsO = Boolean(step.isPhonicsO);
-
-      bluey.walkTo(33.5, 0.5, 1);
-      bingo.walkTo(66.5, 0.5);
-
-      balloons.yellow.el.hidden = true;
-      balloons.red.el.hidden = true;
-      balloons.blue.el.hidden = true;
-      setHalo(balloons.red.halo, false);
-      setHalo(balloons.blue.halo, false);
-      setHalo(fanHalo, false);
-
-      if (step.balloonMode === "red" || step.balloonMode === "red_fan") {
-        balloons.red.el.hidden = false;
-        gsap.set(balloons.red.el, { left: "50%", top: "41%", opacity: 1 });
-        gsap.set(balloons.red.img, { scale: 1 });
-        if (step.balloonMode === "red_fan") setHalo(fanHalo, true);
-      } else if (step.balloonMode === "blue_red") {
-        balloons.blue.el.hidden = false;
-        balloons.red.el.hidden = false;
-        gsap.set(balloons.blue.el, { left: "46.5%", top: "40%", opacity: 1 });
-        gsap.set(balloons.red.el, { left: "56.5%", top: "46%", opacity: 0.85 });
-        gsap.set(balloons.blue.img, { scale: 1 });
-        gsap.set(balloons.red.img, { scale: 0.88 });
-      }
-      // Center phonics orb cleanly when practicing single /b/ or single /p/ alone!
-      if (step.phonicsBubble) {
-        phonicsOrb.style.left = step.balloonMode === "none" ? "50%" : "62%";
-        phonicsOrb.style.top = step.balloonMode === "none" ? "38%" : "36%";
-      }
-      showPhonicsOrb(step.phonicsBubble);
-
-      if (previewMode === "act2_single_p") {
-        bluey.setStance("pointing", "o");
-        bingo.setStance("point_bluey");
-        bluey.setTurnRing(true);
-        showExpectantCue(`<b>Bluey</b>`, null);
-        return;
-      }
-      if (previewMode === "act2_listen") {
-        bluey.setStance("listen");
-        bingo.setStance("listen");
-        bluey.setTurnRing(true);
-        bingo.setTurnRing(true);
-        speakCue.hidden = true;
-        micDock.hidden = false;
-        waveBars.forEach((b, i) => { b.style.height = `${[10, 18, 25, 28, 22, 16, 12][i]}px`; });
-        return;
-      }
-
-      // 0.55s calm visual lead-in
-      bluey.setStance("relaxed", "closed");
-      bingo.setStance("idle", "closed");
-      speakCue.hidden = true;
-      await wait(550, token);
-      if (token !== state.runToken) return;
-
-      // BEAT 1: Bluey points across RIGHT at Bingo -> Bingo reads!
-      bluey.setStance("point_bingo");
-      bingo.setStance("idle", "closed");
-      bingo.setTurnRing(true);
-      showExpectantCue(`<b>1 · Bingo</b>`, null);
-      gsap.fromTo(blueyImg, { x: -4 }, { x: 4, duration: 0.28, yoyo: true, repeat: 1, ease: "power2.out" });
-
-      await sayLine("turn_bluey_to_bingo", "Bingo! Your turn!", "bluey");
-      if (token !== state.runToken) return;
-      await wait(260, token);
-      if (token !== state.runToken) return;
-
-      gsap.fromTo(bingoImg, { y: 0 }, { y: -12, duration: 0.24, yoyo: true, repeat: 1, ease: "sine.inOut" });
-      if (step.phonicsBubble) gsap.fromTo(phonicsOrb, { scale: 1 }, { scale: 1.14, duration: 0.26, yoyo: true, repeat: 1 });
-      await sayLine(step.bingoAudio, step.bingoFallback, "bingo");
-      if (token !== state.runToken) return;
-      await wait(580, token);
-      if (token !== state.runToken) return;
-
-      // BEAT 2: Bingo points across LEFT at Bluey -> Bluey reads!
-      bingo.setTurnRing(false);
-      bluey.setTurnRing(true);
-      bingo.setStance("point_bluey");
-      bluey.setStance("pointing", "closed");
-      showExpectantCue(`<b>2 · Bluey</b>`, null);
-      gsap.fromTo(bingoImg, { x: 4 }, { x: -4, duration: 0.28, yoyo: true, repeat: 1, ease: "power2.out" });
-
-      await sayLine("bingo_to_bluey", "Bluey! Your turn!", "bingo");
-      if (token !== state.runToken) return;
-      await wait(260, token);
-      if (token !== state.runToken) return;
-
-      if (step.id === "teach_red") squishBalloon(balloons.red);
-      else if (step.id === "teach_words_b") {
-        squishBalloon(balloons.blue);
-        setTimeout(() => { if (token === state.runToken) squishBalloon(balloons.red, 0.88); }, 1100);
-      } else if (step.id === "teach_word_pop") {
-        setTimeout(() => {
-          if (token === state.runToken) {
-            squishBalloon(balloons.red);
-            spawnPopRing(50, 41, "#ff7096", 74);
-          }
-        }, 700);
-      } else if (step.id === "teach_up_fan") {
-        bluey.jump(46);
-      }
-      await sayLine(step.blueyAudio, step.blueyFallback, "bluey");
-      if (token !== state.runToken) return;
-      await wait(580, token);
-      if (token !== state.runToken) return;
-
-      // BEAT 3: BOTH Bluey & Bingo point straight FORWARD at the child!
-      bluey.setTurnRing(true);
-      bingo.setTurnRing(true);
-      bluey.setStance("point_you");
-      bingo.setStance("point_you");
-      showExpectantCue(`<b>3 · YOU!</b>`, null);
-      gsap.fromTo([blueyImg, bingoImg], { scale: 1 }, { scale: 1.05, duration: 0.26, yoyo: true, repeat: 1, ease: "back.out(2)" });
-
-      await sayLine("turn_both_to_you", "Now you! Your turn!", "both");
-      if (token !== state.runToken) return;
-      await wait(200, token);
-      if (token !== state.runToken) return;
-
-      // BEAT 4: BOTH cup paws behind ears listening + truly WAIT for child!
-      AudioEngine.dingDong();
-      bluey.setStance("listen");
-      bingo.setStance("listen");
-      bluey.listenTilt(true);
-      bingo.listenTilt(true);
-
-      if (state.pace === "slow") {
-        showExpectantCue(`<b>YOU!</b>`, 5000);
-        const ok = await wait(5000, token);
-        if (!ok || state.paused || token !== state.runToken) return;
-      } else {
-        speakCue.hidden = true;
-        const result = await MicListener.waitForChild(step, token);
-        if (token !== state.runToken || result === "cancelled") return;
-        if (result === "replay") {
-          runTeach();
-          return;
-        }
-      }
-
-      // Instant Positive Celebration!
-      bluey.listenTilt(false);
-      bingo.listenTilt(false);
-      bluey.setTurnRing(false);
-      bingo.setTurnRing(false);
-      AudioEngine.chord();
-      spawnConfetti(50, 38, 34);
-      bluey.cheer();
-      bingo.cheer();
-      showExpectantCue(`<b>Yay!</b>`, null);
-
-      await sayLine(step.praiseAudio, step.praiseFallback, "bluey");
-      if (token !== state.runToken) return;
-      await wait(1150, token);
-      if (token !== state.runToken || state.paused) return;
-
-      idx += 1;
-      runTeach();
+  function startAct1(index=0){beginMovie(index)}
+  function offerTap(){
+    const {x,y,label}=LESSON.targets[scene().event];
+    phase('tap');target.style.left=x/12.8+'%';target.style.top=y/7.2+'%';
+    target.setAttribute('aria-label',label);target.hidden=false;
+    showTapHand((x+34)/12.8,(y+38)/7.2);btnReplay.hidden=false;
+  }
+  target.addEventListener('click',()=>{
+    if(state.paused||!here('tap'))return;
+    AudioEngine.unlockForSafari();const cfg=LESSON.targets[scene().event];
+    target.hidden=true;hideTapHand();AudioEngine.boingSfx();
+    spawnPopRing(cfg.x/12.8,cfg.y/7.2,'#fff5ab',88);
+    celebrate(false);
+  });
+  async function celebrate(spoken){
+    const token=state.runToken,key=scene().event;
+    phase('reward');handBack=clock;markRole('');btnReplay.hidden=true;
+    showWord(null);
+    if(spoken){spawnConfetti(50,39,32);AudioEngine.chord()}
+    if(!await rest(spoken?.48:.1,token))return;
+    const phrase=state.level===2?(LESSON.act2Steps[key]||LESSON.targets[key]).plus:null;
+    if(phrase||spoken){
+      if(!await line(phrase||(key==='pop'?'warm_yes':'warm_yay'),phrase||key==='pop'?'bluey':'bingo',token))return;
     }
-
-    btnNext.onclick = () => {
-      if (idx + 1 < steps.length) startAct2(idx + 1);
-      else startAct3(0);
-    };
-    runTeach();
+    if(await rest(spoken?.62:.29,token))beginMovie(state.actStepIndex+1);
+  }
+  // Reuse the existing peer relay at each conversational opening.
+  async function startAct2(){
+    const token=state.runToken;
+    const step=LESSON.act2Steps[scene().event];
+    phase('echo');state.act=2;markRole('');showWord(null);
+    btnReplay.hidden=true;speakCue.hidden=true;MicListener.stopListening();
+    if(!await rest(.68,token))return;
+    for(const who of ['bingo','bluey']){
+      const isB=who==='bingo';markRole(who);
+      if(!await rest(.33,token))return;
+      if(!await line(isB?'turn_bluey_to_bingo':'bingo_to_bluey',isB?'bluey':'bingo',token))return;
+      if(!await rest(.37,token))return;
+      for(let j=0;j<step.words.length;j++){
+        // A short consonant is heard first. The letter arrives after the release.
+        if(!step.sound)showWord(step.words[j]);
+        if(!await line(step[who+'Audio'][j],who,token))return;
+        if(step.sound)showWord(step.words[j]);
+        if(!await rest(step.sound?1.02:.75,token))return;
+      }
+    }
+    markRole('child');
+    if(!await rest(.25,token)||!await line('turn_both_to_you','both',token))return;
+    if(!await rest(.26,token))return;
+    markRole('listen');phase('listen');
+    const result=await MicListener.waitForChild(step,token);
+    if(!valid(token)||result==='cancelled')return;
+    if(result==='replay'){startAct2();return}
+    celebrate(true);
+  }
+  function finishEpisode(){
+    loading(true);phase('end');state.act=4;MicListener.release();markRole('');
+    btnReplay.hidden=btnPause.hidden=true;endScene.hidden=false;
+    spawnConfetti(50,32,32);animateStage();
+  }
+  function pauseStage(paused){
+    if(here('cover')||here('end'))return;
+    state.paused=paused;btnPause.innerHTML=paused?SVG_PLAY:SVG_PAUSE;
+    if(here('listen'))MicListener.enableTrack(!paused);
+    if(paused){
+      film.pause();voicePlayer.pause();gsap.globalTimeline.pause();
+      shell.classList.add('on-hold');loading(true);
+    }else{
+      shell.classList.remove('on-hold');gsap.globalTimeline.resume();AudioEngine.unlockForSafari();
+      if(here('movie')||here('loading')){
+        const resume=()=>film.play().catch(()=>offerRetry(resume));
+        resume();
+      } else if(AudioEngine._resolveCurrent){
+        const resume=()=>voicePlayer.play().catch(()=>offerRetry(resume));resume();
+      }
+    }
   }
 
   // ---- ACT 3: 6-STAGE PLOT-CONNECTED INTERACTIVE GAME (Ending in Blowing Up a New Balloon!) ----
   const poppedSet = new Set();
   const bubbleMeta = [
-    { ch: "p", audio: "ph_p", say: "Pah!", freq: 523.25, blueyX: 40 },
+    { ch: "p", audio: "ph_p", say: "", freq: 523.25, blueyX: 40 },
     { ch: "o", audio: "ph_o", say: "Ah!", freq: 659.25, blueyX: 49 },
-    { ch: "p", audio: "ph_p", say: "Pah!", freq: 783.99, blueyX: 57 },
+    { ch: "p", audio: "ph_p", say: "", freq: 783.99, blueyX: 57 },
   ];
 
   function startAct3(taskIndex = 0) {
@@ -1677,7 +1375,7 @@
       gsap.set(balloons.red.el, { left: "51%", top: "43%" });
       setHalo(fanHalo, true);
       showTapHand(19, 53);
-      sayLine("act3_find_fan", "Now turn on the fan! Fah, fah, fan!");
+      sayLine("act3_find_fan", "Now turn on the fan! Fan!");
     } else if (taskIndex === 3) {
       updateJourney(3, 84, "");
       setWordPill("pop", `<span class="hl">p</span>op!`, "", 3, 6);
@@ -1691,7 +1389,7 @@
       phonicsOrb.style.top = "36%";
       showPhonicsOrb({ letter: "p", color: "#dc3a60" });
       bluey.phonicsO = true;
-      sayLine("act3_pop_ready", "Tap the red balloon! Pah, pah, pop!");
+      sayLine("act3_pop_ready", "Tap the red balloon! Pop!");
     } else if (taskIndex === 4) {
       updateJourney(3, 90, "");
       setWordPill("/p/", `<span class="hl">p</span> · o · <span class="hl">p</span>`, "", 4, 6);
@@ -1722,26 +1420,8 @@
     }
   }
 
-  // Interactive Window Tree Click (Act 1 Beat 1!)
-  treeShimmer.addEventListener("click", () => {
-    if (state.act === 1 && state.act1TapTarget === "tree" && state.act1TapResolve) {
-      state.act1TapResolve(true);
-    }
-  });
-
   Object.entries(balloons).forEach(([colorKey, b]) => {
     b.el.addEventListener("click", () => {
-      // Act 1 interactive story taps + zero-dead-click joyful balloon bounce!
-      if (state.act === 1) {
-        if (colorKey === "red" && state.act1TapTarget === "red" && state.act1TapResolve) {
-          state.act1TapResolve(true);
-          return;
-        }
-        squishBalloon(b);
-        AudioEngine.boingSfx();
-        spawnPopRing(51, 42, "#ffd166", 62);
-        return;
-      }
       if (state.act !== 3) return;
       hideTapHand();
       const token = state.runToken;
@@ -1838,7 +1518,7 @@
         if (state.pumpTaps < 3) {
           setWordPill("pump", `Bigger! <span class="hl">balloon</span>!`, `气球鼓起来啦！再点 ${3 - state.pumpTaps} 下吹满它！`, 5, 6);
           bluey.jump(36);
-          sayLine("act3_blow_step", "Bigger! Buh, balloon!");
+          sayLine("act3_blow_step", "A new red balloon!");
         } else {
           setHalo(balloons.red.halo, false);
           earnStar(3);
@@ -1856,10 +1536,6 @@
   });
 
   propFan.addEventListener("click", () => {
-    if (state.act === 1 && state.act1TapTarget === "fan" && state.act1TapResolve) {
-      state.act1TapResolve(true);
-      return;
-    }
     if (state.act !== 3) return;
     hideTapHand();
     if (state.act3Task === 2 && !state.fanOn) {
@@ -1876,7 +1552,7 @@
         bingo.walkTo(70, 0.7);
         bingo.cheer();
         setTimeout(() => { if (token === state.runToken) bluey.walkTo(36.5, 0.45, 1); }, 360);
-        sayLine("act3_fan_on", "Yes! Fan on! Fah, fan! Whoosh!").then(() => {
+        sayLine("act3_fan_on", "Yes! Fan on! Fan! Whoosh!").then(() => {
           if (token === state.runToken) state.stepTimer = setTimeout(() => startAct3(3), 1800);
         });
       }, 520);
@@ -1912,7 +1588,7 @@
         bluey.cheer();
         bingo.cheer();
         spawnConfetti(51, 38, 42);
-        sayLine("ph_pop_blend", "Pah, ah, pah! Pop! Hooray!").then(() => {
+        sayLine("ph_pop_blend", "Pop!").then(() => {
           if (token === state.runToken) state.stepTimer = setTimeout(() => startAct3(5), 1600);
         });
       } else {
@@ -1963,136 +1639,108 @@
     updateJourney(4, 100, "第四幕 · 恭喜获得红气球小勋章！点词卡随时重听");
   }
 
-  // ---- Global UI Button Bindings ----
-  document.getElementById("btn-start").addEventListener("click", () => {
+  // ---- Family controls. Episode and chapter bookmarks also work over file:// ----
+  const startFromLink=()=>{
+    const requested=Number(params.get('chapter'));
+    let idx=Number.isInteger(requested)&&requested>=1&&requested<=4?(requested-1)*2:0;
+    const sample=params.get('sample');
+    if(sample==='tap')idx=3;
+    if(sample==='speak')idx=2;
+    if(sample==='fan')idx=4;
+    beginMovie(idx,sample?LESSON.act1Steps[idx].duration-(idx===3?8:9):0);
+  };
+  byId('btn-start').addEventListener('click',startFromLink);
+  byId('restart-film').onclick=byId('btn-replay-episode').onclick=()=>startAct1(0);
+  byId('btn-play-again-games').onclick=()=>startAct3(0);
+  btnPause.onclick=()=>pauseStage(!state.paused);
+  btnReplay.onclick=()=>{
     AudioEngine.unlockForSafari();
-    AudioEngine.chord();
-    if (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-      MicListener.ensureMic();
+    if(here('movie')){
+      const times=scene().cues.filter(t=>t<=film.currentTime-.08);
+      film.currentTime=Math.max(0,(times[times.length-1]||0)-.22);
+      if(state.paused)pauseStage(false);
+    }else if(here('tap')&&!state.paused){
+      sayLine(LESSON.targets[scene().event].hint,'','bluey');
+    }else if(!liveMode()&&!state.paused)sayLine(state.lastAudioKey,state.lastAudioFallback,state.lastAudioSpeaker);
+  };
+  let review=0;
+  document.querySelectorAll('[data-recap-audio]').forEach(btn=>btn.onclick=async()=>{
+    AudioEngine.unlockForSafari();const token=state.runToken,id=++review;
+    const first=btn.dataset.recapAudio;
+    const more=first==='bluey_single_b'?['bluey_blue','bluey_balloon']:first==='bluey_single_p'?['bluey_word_pop']:[];
+    for(const key of [first,...more]){
+      if(!valid(token)||review!==id)return;
+      await sayLine(key,'');if(!more.length)return;
+      await new Promise(res=>setTimeout(res,850));
     }
-    startAct1(0);
   });
-
-  btnReplay.addEventListener("click", () => {
+  function closeDrawer(resume=true){
+    parentBackdrop.hidden=true;
+    if(resume&&pausedByDrawer&&state.paused)pauseStage(false);
+    pausedByDrawer=false;
+  }
+  byId('btn-parent-open').onclick=()=>{
+    pausedByDrawer=!state.paused;pauseStage(true);
+    parentBackdrop.hidden=false;byId('btn-parent-close').focus({preventScroll:true});
+  };
+  byId('btn-parent-close').onclick=()=>closeDrawer();
+  parentBackdrop.onclick=e=>{if(e.target===parentBackdrop)closeDrawer()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!parentBackdrop.hidden)closeDrawer()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&!state.paused&&!here('cover')&&!here('end'))pauseStage(true);
+  });
+  window.addEventListener('pagehide',()=>MicListener.release());
+  btnEnableMic.onclick=async()=>{
     AudioEngine.unlockForSafari();
-    sayLine(state.lastAudioKey, state.lastAudioFallback, state.lastAudioSpeaker);
-  });
-
-  btnPause.addEventListener("click", () => {
-    state.paused = !state.paused;
-    btnPause.innerHTML = state.paused ? SVG_PLAY : SVG_PAUSE;
-    if (state.paused) {
-      state.runToken += 1;
-      clearTimeout(state.stepTimer);
-      MicListener.stopListening();
-      gsap.killTweensOf(speakCueFill);
-      AudioEngine.stop();
-      showExpectantCue("⏸", null);
-    } else {
-      AudioEngine.unlockForSafari();
-      if (state.act === 1) startAct1(state.actStepIndex);
-      else if (state.act === 2) startAct2(state.actStepIndex);
-    }
-  });
-
-  document.querySelectorAll("[data-journey]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      AudioEngine.unlockForSafari();
-      const a = Number(btn.dataset.journey);
-      if (a === 1) startAct1(0);
-      else if (a === 2) startAct2(0);
-      else if (a === 3) startAct3(0);
-      else if (a === 4) startAct4();
-    })
-  );
-
-  document.querySelectorAll("[data-recap-audio]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      AudioEngine.unlockForSafari();
-      AudioEngine.tone(659, 0.16);
-      bluey.cheer();
-      sayLine(btn.dataset.recapAudio, btn.dataset.recapFallback);
-    })
-  );
-
-  document.getElementById("btn-replay-episode").addEventListener("click", () => startAct1(0));
-  document.getElementById("btn-play-again-games").addEventListener("click", () => startAct3(0));
-
-  document.getElementById("btn-parent-open").addEventListener("click", () => { parentBackdrop.hidden = false; });
-  document.getElementById("btn-parent-close").addEventListener("click", () => { parentBackdrop.hidden = true; });
-  parentBackdrop.addEventListener("click", (e) => { if (e.target === parentBackdrop) parentBackdrop.hidden = true; });
-
-  if (btnEnableMic) {
-    btnEnableMic.addEventListener("click", () => {
-      AudioEngine.unlockForSafari();
-      MicListener.ensureMic();
+    if(MicListener.ready){MicListener.release(false);MicListener.disabled=true;MicListener.updateParentNote();return}
+    MicListener.disabled=false;await MicListener.ensureMic();
+  };
+  for(const preference of ['pace','level']){
+    const attr='data-set-'+preference;
+    const group=[...document.querySelectorAll('['+attr+']')];
+    const apply=val=>{
+      if(!group.some(b=>b.getAttribute(attr)===val))return;
+      state[preference]=preference==='level'?Number(val):val;
+      group.forEach(other=>{const active=other.getAttribute(attr)===val;other.classList.toggle('active',active);other.setAttribute('aria-pressed',String(active))});
+    };
+    try{apply(localStorage.getItem('keepy-'+preference)||String(state[preference]))}catch{}
+    group.forEach(btn=>btn.onclick=()=>{
+      const val=btn.getAttribute(attr);apply(val);
+      try{localStorage.setItem('keepy-'+preference,val)}catch{}
     });
   }
-
-  document.querySelectorAll("[data-set-level]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      state.level = Number(btn.dataset.setLevel);
-      document.querySelectorAll("[data-set-level]").forEach((b) => b.classList.toggle("active", b === btn));
-    })
-  );
-
-  document.querySelectorAll("[data-set-pace]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      state.pace = btn.dataset.setPace;
-      document.querySelectorAll("[data-set-pace]").forEach((b) => b.classList.toggle("active", b === btn));
-    })
-  );
-
-  document.querySelectorAll("[data-jump-act]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      AudioEngine.unlockForSafari();
-      parentBackdrop.hidden = true;
-      const a = Number(btn.dataset.jumpAct);
-      if (a === 0) showCover();
-      else if (a === 1) startAct1(0);
-      else if (a === 2) startAct2(0);
-      else if (a === 3) startAct3(0);
-      else if (a === 4) startAct4();
-    })
-  );
-
-  // ---- Lock iPad Safari Rubber-Band Vertical Dragging (Allow scroll ONLY inside Parent Modal!) ----
-  document.addEventListener("touchmove", (e) => {
-    if (!e.target || !e.target.closest(".parent-modal")) {
-      e.preventDefault();
+  for(const btn of document.querySelectorAll('[data-chapter]'))btn.onclick=()=>{
+    closeDrawer(false);beginMovie(Number(btn.dataset.chapter));
+  };
+  for(const btn of document.querySelectorAll('[data-jump-act]'))btn.onclick=()=>{
+    closeDrawer(false);AudioEngine.unlockForSafari();
+    const jump=btn.dataset.jumpAct;review++;
+    if(jump==='0')showCover();
+    else{
+      leaveCinema();if(jump==='3')startAct3(0);else startAct4();
     }
-  }, { passive: false });
-
-  // ---- Boot & Preview Hooks ----
-  if (previewMode === "act1_tree") {
-    startAct1(0);
-  } else if (previewMode === "act1_down") {
-    startAct1(4);
-  } else if (previewMode === "act2_bingo_talk") {
-    startAct2(0);
-    bluey.setStance("point_bingo");
-    bingo.setStance("idle", "open");
-    bingo.setTurnRing(true);
-    showExpectantCue(`<b>1 · Bingo</b>`, null);
-  } else if (previewMode === "act3_fan") {
-    startAct3(2);
-    setFan(true, true);
-    setHalo(fanHalo, false);
-    hideTapHand();
-    gsap.set(actorBlueyEl, { left: "36.5%" });
-    bluey.face(1, true);
-    bluey.setStance("pointing", "open");
-    bingo.setStance("cheer");
-    gsap.set(balloons.red.el, { left: "67%", top: "30%" });
-    drawFX();
-  } else if (previewMode === "act2_listen") {
-    startAct2(3);
-  } else if (previewMode === "act3_blow") {
-    earnStar(2);
-    startAct3(5);
-  } else if (previewMode === "act4") {
-    startAct4();
-  } else {
-    showCover();
-  }
+  };
+  const download=byId('download-episode'),message=byId('download-state');
+  if('serviceWorker' in navigator&&isSecureContext&&location.protocol!=='file:'){
+    let received=false;
+    navigator.serviceWorker.ready.then(reg=>{
+      download.disabled=false;
+      reg.active.postMessage({type:'check'});
+      download.onclick=()=>{download.disabled=true;message.textContent='正在准备…';reg.active.postMessage({type:'save'})};
+    });
+    navigator.serviceWorker.addEventListener('message',e=>{
+      const m=e.data||{};
+      if(m.type==='ready'||(m.type==='availability'&&m.ready)){
+        received=true;download.disabled=true;message.textContent='全片已保存，可以离线观看';download.textContent='已保存';
+      }else if(m.type==='progress'&&!received)message.textContent='已保存 '+m.count+' / '+m.total+' 段';
+      else if(m.type==='failed'){message.textContent='网络或空间不足，可重试';download.disabled=false}
+    });
+  }else message.textContent='请在 HTTPS 站点中保存全片';
+  document.addEventListener('touchmove',e=>{
+    if(!e.target?.closest?.('.parent-modal'))e.preventDefault();
+  },{passive:false});
+  if(previewMode==='act3_fan'||previewMode==='act3_blow'||previewMode==='act4'){
+    leaveCinema();
+    if(previewMode==='act4')startAct4();else startAct3(previewMode==='act3_fan'?2:5);
+  }else showCover();
 })();
